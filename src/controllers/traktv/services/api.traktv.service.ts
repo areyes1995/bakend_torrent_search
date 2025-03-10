@@ -1,5 +1,4 @@
-import { Injectable, Controller, Get, Query, Redirect, Res, HttpException, HttpStatus } from '@nestjs/common';
-import { Response } from 'express';
+import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import axios from 'axios';
 
 @Injectable()
