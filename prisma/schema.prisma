@@ -20,3 +20,95 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+model Genre {
+  id         Int         @id @default(autoincrement())
+  name       String      @unique @db.VarChar(50)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  deletedAt  DateTime?
+
+  searchTitles     SearchTitles[]
+}
+
+
+model SearchTitles {
+  id            Int      @id @default(autoincrement())
+  genreId       Int?
+  searchInfo_id Int?
+  title         String   @db.VarChar(150)
+  scrapper_from String  @db.VarChar(30)
+  type         VideoType
+  imdb          String?  @db.VarChar(255)
+  coverImage    String?  @db.VarChar(255)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  deletedAt     DateTime?
+
+  magnetTest   MagnetTest[]
+  videos       Videos[]
+
+  searchInfoId  SearchInfo? @relation(fields: [searchInfo_id], references: [id])
+  genre         Genre?    @relation(fields: [genreId], references: [id])
+}
+
+enum VideoType {
+  MOVIE
+  SERIES
+  DOCUMENTAL
+  TUTORIAL
+  TRAILER
+}
+
+model MagnetTest {
+  id             Int         @id @default(autoincrement())
+  searchTitle_id Int?
+  fileCounts     Int?
+  hasSRT         Boolean?
+  magnetLink     String      @db.VarChar(255)
+  activePeers    Int?
+  seeders        Int?
+  leechers       Int?
+  lastChecked    DateTime    @default(now())
+
+  videos         Videos[]
+  searchTitleId  SearchTitles? @relation(fields: [searchTitle_id], references: [id])
+}
+
+model Videos { //videos extraidos del torrent 
+  id               Int      @id @default(autoincrement())
+  magnetTest_id    Int?
+  searchTitle_id   Int?
+  metadata_id      Int?
+  name             String
+  format           String   @db.VarChar(7)
+  season           Int? //que season es si la 2 o 5 etc
+  episode          Int?
+  viewsCount       Int?
+  likesCount       Int?
+
+  metadata       SearchMetadata? @relation(fields: [metadata_id], references: [id])
+  magnetTest     MagnetTest? @relation(fields: [magnetTest_id], references: [id])
+  searchTitleId  SearchTitles? @relation(fields: [searchTitle_id], references: [id])
+}
+
+model SearchInfo {
+  id            Int     @id @default(autoincrement())
+  name          String
+  description   String?
+  releaseDate   DateTime?
+  duration      Int?
+
+  searchTitles  SearchTitles[]
+}
+
+model SearchMetadata {
+  id              Int     @id @default(autoincrement())
+  seasonCount     Int? //cuantas season en total tiene
+  episodesCount   Int?
+  favoriteCount   Int?
+  wishListCount   Int?
+  ViewsCount Int?
+
+  metadata  Videos[]
+}
