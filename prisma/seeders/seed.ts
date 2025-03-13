@@ -1,4 +1,4 @@
-import seedGenres from './genres.seed.ts';
+import seedGenres from './genres.seed';
 
 class Seed {
   private seeds: Record<string, Function>;
