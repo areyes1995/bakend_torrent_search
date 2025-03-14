@@ -31,16 +31,20 @@ model Genre {
   searchTitles     SearchTitles[]
 }
 
+model SearchesLog {
+  id         Int         @id @default(autoincrement())
+  title      String      @unique
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  deletedAt  DateTime?
+}
 
 model SearchTitles {
   id            Int      @id @default(autoincrement())
   genreId       Int?
   searchInfo_id Int?
-  title         String   @db.VarChar(150)
-  scrapper_from String  @db.VarChar(30)
-  type         VideoType
-  imdb          String?  @db.VarChar(255)
-  coverImage    String?  @db.VarChar(255)
+  title         String      @db.VarChar(150)
+  scrapper_from String      @db.VarChar(30)
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
   deletedAt     DateTime?
@@ -95,9 +99,8 @@ model Videos { //videos extraidos del torrent
 model SearchInfo {
   id            Int     @id @default(autoincrement())
   name          String
+  info          Json
   description   String?
-  releaseDate   DateTime?
-  duration      Int?
 
   searchTitles  SearchTitles[]
 }

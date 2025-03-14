@@ -16,6 +16,6 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
         if (user === null) throw new HttpException('User not found', 401);
         if (user === false) throw new HttpException('Incorrect credentials', 401);
         // if (user === null) throw new UnauthorizedException();
-        return {lol: user};
+        return user;
     }
 }

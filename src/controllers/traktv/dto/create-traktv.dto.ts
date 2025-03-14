@@ -1,1 +1,3 @@
-export class CreateTraktvDto {}
+export class CreateTraktvDto {
+    data: any
+}

@@ -1,26 +1,25 @@
-import { Injectable } from '@nestjs/common';
-import { CreateTraktvDto } from '../dto/create-traktv.dto';
-import { UpdateTraktvDto } from '../dto/update-traktv.dto';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { PrismaService } from 'src/services/prisma.service';
+import { TraktApiService, TraktAuthService } from './api.traktv.service';
 
 @Injectable()
 export class TraktvService {
-  create(createTraktvDto: CreateTraktvDto) {
-    return 'This action adds a new traktv';
+  constructor(private prisma: PrismaService, public readonly authService: TraktAuthService, public readonly apiService: TraktApiService, ) { }
+  
+  createUsers(data: any) {
+    
   }
 
-  findAll() {
-    return `This action returns all traktv`;
-  }
+  async search(query: { [key: string]: any }, type: string) {        
+    const searchQuery = new URLSearchParams(query).toString();
+        
+    if (!query) throw new HttpException('Debes proporcionar un término de búsqueda.', HttpStatus.BAD_REQUEST);
+    if (!type) throw new HttpException('Debes especificar un tipo (movie, show, episode, person, list, all).', HttpStatus.BAD_REQUEST);
 
-  findOne(id: number) {
-    return `This action returns a #${id} traktv`;
-  }
-
-  update(id: number, updateTraktvDto: UpdateTraktvDto) {
-    return `This action updates a #${id} traktv`;
-  }
-
-  remove(id: number) {
-    return `This action removes a #${id} traktv`;
+    try {
+      return await this.apiService.search(searchQuery, type);
+    } catch (error) {           
+      throw new HttpException('Error al realizar la búsqueda en Trakt.', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
   }
 }

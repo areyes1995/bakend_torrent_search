@@ -36,7 +36,7 @@ export class TraktAuthService {
       this.token = response.data.access_token;
       return this.token;
     } catch (error) {
-      console.error('Error al obtener el token de acceso:', error.response?.data || error.message);
+      // console.error('Error al obtener el token de acceso:', error.response?.data || error.message);
       throw new HttpException('Error al obtener el token de acceso', HttpStatus.INTERNAL_SERVER_ERROR);
     }
   }
@@ -56,7 +56,7 @@ export class TraktApiService {
   async search(query: string, type: string) {
     const token = this.authService.getToken();
 
-    const url = `${this.baseUrl}/search/${type}?query=${encodeURIComponent(query)}`;
+    const url = `${this.baseUrl}/search/${type}?${query}`;
 
     try {
       const response = await axios.get(url, {
@@ -69,12 +69,12 @@ export class TraktApiService {
       });
       return response.data;
     } catch (error) {
-      console.error('Error en la búsqueda:', error.response?.data || error.message);
+      // console.error('Error en la búsqueda:', error.response?.data || error.message);
       throw new HttpException('Error al realizar la búsqueda en Trakt', HttpStatus.INTERNAL_SERVER_ERROR);
     }
   }
 }
 
-// http://localhost:3000/search?query=batman&type=movie
+//search?query=the%20100&type=show&page=1&limit=10&extended=images
 // https://eztv.re/api/get-torrents?limit=100&imdb_id=${id}&page=${page}
 // Jackett https://varhowto.com/install-jackett-ubuntu-20-04/

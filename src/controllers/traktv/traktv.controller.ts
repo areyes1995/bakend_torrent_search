@@ -7,12 +7,12 @@ import { Request, Response } from 'express';
 
 @Controller()
 export class TraktvController {
-  constructor(private readonly authService: TraktAuthService, private readonly apiService: TraktApiService) {}
+  constructor(private readonly traktvService: TraktvService,) {}
 
   @Get('login')
   @Redirect()
   login() {
-    return { url: this.authService.getAuthorizationUrl() };
+    return { url: this.traktvService.authService.getAuthorizationUrl() };
   }
 
   @Get('callback')
@@ -20,18 +20,18 @@ export class TraktvController {
     if (!code) return res.status(400).send('No authorization code provided.');
 
     try {
-      await this.authService.getAccessToken(code);
+      await this.traktvService.authService.getAccessToken(code);
       res.send('Autenticación exitosa. Ahora puedes realizar búsquedas en Trakt.');
     } catch (error) {
       res.status(500).send('Error durante la autenticación.');
     }
   }
 
-  @Get('search') //search?query=breaking%20bad&type=show
-  async search(@Query('query') query: string, @Query('type') type: string) {
-    if (!query) throw new HttpException('Debes proporcionar un término de búsqueda.', HttpStatus.BAD_REQUEST);
-    if (!type) throw new HttpException('Debes especificar un tipo (movie, show, episode, person, list, all).', HttpStatus.BAD_REQUEST);
+  @Get('search') //search?query=the%20100&type=show&page=1&limit=10&extended=images
+  async search(@Query() query: Record<string, any>) {
+    let { type, showtrak, ...query_ } = query;
+    const data = this.traktvService.search(query_, type);
 
-    return await this.apiService.search(query, type);
+    return data;
   }
 }
