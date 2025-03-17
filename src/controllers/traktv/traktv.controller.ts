@@ -1,8 +1,6 @@
-import { Controller, Get, Redirect, Query, Res, HttpException, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Redirect, Query, Res, Param, } from '@nestjs/common';
 import { TraktvService } from './services/traktv.service';
-import { CreateTraktvDto } from './dto/create-traktv.dto';
-import { UpdateTraktvDto } from './dto/update-traktv.dto';
-import { TraktApiService, TraktAuthService } from './services/api.traktv.service';
+import { SearchParamDto } from './dto/create-traktv.dto';
 import { Request, Response } from 'express';
 
 @Controller()
@@ -27,11 +25,27 @@ export class TraktvController {
     }
   }
 
-  @Get('search') //search?query=the%20100&type=show&page=1&limit=10&extended=images
-  async search(@Query() query: Record<string, any>) {
+  @Get('search-show') //search?query=the%20100&type=show&page=1&limit=10&extended=images
+  async searchShow(@Query() query: Record<string, any>) {
     let { type, showtrak, ...query_ } = query;
-    const data = this.traktvService.search(query_, type);
+    const data = this.traktvService.searchShow(query_, type);
 
     return data;
+  }
+  
+  @Get('search/:search')
+  async search(@Param() param: SearchParamDto) {
+    const title = param.search.toString();
+    const query_ = { query: title, page: 1, limit: 10, extended: 'images', }
+    // const $search = this.traktvService.search(title);
+
+    const trak_data = <any>this.traktvService.searchShow(query_, 'show');
+    
+    if (trak_data.length > 0) {
+      
+    }
+
+    return trak_data;
+    return true;
   }
 }

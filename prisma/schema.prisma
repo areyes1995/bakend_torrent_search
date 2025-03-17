@@ -22,38 +22,38 @@ model User {
 }
 
 model Genre {
-  id         Int         @id @default(autoincrement())
-  name       String      @unique @db.VarChar(50)
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
-  deletedAt  DateTime?
+  id        Int       @id @default(autoincrement())
+  name      String    @unique @db.VarChar(50)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime?
+  deletedAt DateTime?
 
-  searchTitles     SearchTitles[]
+  searchTitles SearchTitles[]
 }
 
 model SearchesLog {
-  id         Int         @id @default(autoincrement())
-  title      String      @unique
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
-  deletedAt  DateTime?
+  id        Int       @id @default(autoincrement())
+  title     String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
 }
 
 model SearchTitles {
-  id            Int      @id @default(autoincrement())
+  id            Int       @id @default(autoincrement())
   genreId       Int?
   searchInfo_id Int?
-  title         String      @db.VarChar(150)
-  scrapper_from String      @db.VarChar(30)
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  title         String    @db.VarChar(150)
+  scrapper_from String    @db.VarChar(30)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
   deletedAt     DateTime?
 
-  magnetTest   MagnetTest[]
-  videos       Videos[]
+  magnetTest MagnetTest[]
+  videos     Videos[]
 
-  searchInfoId  SearchInfo? @relation(fields: [searchInfo_id], references: [id])
-  genre         Genre?    @relation(fields: [genreId], references: [id])
+  searchInfoId SearchInfo? @relation(fields: [searchInfo_id], references: [id])
+  genre        Genre?      @relation(fields: [genreId], references: [id])
 }
 
 enum VideoType {
@@ -65,53 +65,54 @@ enum VideoType {
 }
 
 model MagnetTest {
-  id             Int         @id @default(autoincrement())
+  id             Int      @id @default(autoincrement())
   searchTitle_id Int?
   fileCounts     Int?
   hasSRT         Boolean?
-  magnetLink     String      @db.VarChar(255)
+  magnetLink     String   @db.VarChar(255)
   activePeers    Int?
   seeders        Int?
   leechers       Int?
-  lastChecked    DateTime    @default(now())
+  lastChecked    DateTime @default(now())
 
-  videos         Videos[]
-  searchTitleId  SearchTitles? @relation(fields: [searchTitle_id], references: [id])
+  videos        Videos[]
+  searchTitleId SearchTitles? @relation(fields: [searchTitle_id], references: [id])
 }
 
-model Videos { //videos extraidos del torrent 
-  id               Int      @id @default(autoincrement())
-  magnetTest_id    Int?
-  searchTitle_id   Int?
-  metadata_id      Int?
-  name             String
-  format           String   @db.VarChar(7)
-  season           Int? //que season es si la 2 o 5 etc
-  episode          Int?
-  viewsCount       Int?
-  likesCount       Int?
+model Videos {
+  id             Int    @id @default(autoincrement())
+  magnetTest_id  Int?
+  searchTitle_id Int?
+  metadata_id    Int?
+  name           String
+  format         String @db.VarChar(7)
+  season         Int? //que season es si la 2 o 5 etc
+  episode        Int?
+  viewsCount     Int?
+  likesCount     Int?
 
-  metadata       SearchMetadata? @relation(fields: [metadata_id], references: [id])
-  magnetTest     MagnetTest? @relation(fields: [magnetTest_id], references: [id])
-  searchTitleId  SearchTitles? @relation(fields: [searchTitle_id], references: [id])
+  metadata      SearchMetadata? @relation(fields: [metadata_id], references: [id])
+  magnetTest    MagnetTest?     @relation(fields: [magnetTest_id], references: [id])
+  searchTitleId SearchTitles?   @relation(fields: [searchTitle_id], references: [id])
 }
 
 model SearchInfo {
-  id            Int     @id @default(autoincrement())
-  name          String
-  info          Json
-  description   String?
+  id          Int     @id @default(autoincrement())
+  name        String
+  type        String
+  info        Json
+  description String?
 
-  searchTitles  SearchTitles[]
+  searchTitles SearchTitles[]
 }
 
 model SearchMetadata {
-  id              Int     @id @default(autoincrement())
-  seasonCount     Int? //cuantas season en total tiene
-  episodesCount   Int?
-  favoriteCount   Int?
-  wishListCount   Int?
-  ViewsCount Int?
+  id            Int  @id @default(autoincrement())
+  seasonCount   Int? //cuantas season en total tiene
+  episodesCount Int?
+  favoriteCount Int?
+  wishListCount Int?
+  ViewsCount    Int?
 
-  metadata  Videos[]
+  metadata Videos[]
 }
