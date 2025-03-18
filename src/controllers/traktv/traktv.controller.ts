@@ -1,4 +1,4 @@
-import { Controller, Get, Redirect, Query, Res, Param, } from '@nestjs/common';
+import { Controller, Get, Redirect, Query, Res, Param, HttpStatus, HttpException, } from '@nestjs/common';
 import { TraktvService } from './services/traktv.service';
 import { SearchParamDto } from './dto/create-traktv.dto';
 import { Request, Response } from 'express';
@@ -28,7 +28,7 @@ export class TraktvController {
   @Get('search-show') //search?query=the%20100&type=show&page=1&limit=10&extended=images
   async searchShow(@Query() query: Record<string, any>) {
     let { type, showtrak, ...query_ } = query;
-    const data = this.traktvService.searchShow(query_, type);
+    const data = this.traktvService.trakSearch(query_, type);
 
     return data;
   }
@@ -36,16 +36,11 @@ export class TraktvController {
   @Get('search/:search')
   async search(@Param() param: SearchParamDto) {
     const title = param.search.toString();
-    const query_ = { query: title, page: 1, limit: 10, extended: 'images', }
-    // const $search = this.traktvService.search(title);
-
-    const trak_data = <any>this.traktvService.searchShow(query_, 'show');
     
-    if (trak_data.length > 0) {
-      
-    }
-
+    const trak_data = await this.traktvService.store_searches_to_searchInfo(); //find searches and create searchInfo    
+    
     return trak_data;
-    return true;
+
+    // throw new HttpException('Not found.', HttpStatus.BAD_REQUEST);
   }
 }

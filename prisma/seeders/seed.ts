@@ -1,4 +1,5 @@
 import seedGenres from './genres.seed';
+import seedShows from './shows.seed';
 
 class Seed {
   private seeds: Record<string, Function>;
@@ -6,6 +7,7 @@ class Seed {
   constructor() {
     this.seeds = {
       genres: seedGenres,
+      searchesLog: seedShows,
     };
   }
 

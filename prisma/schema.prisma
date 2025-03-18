@@ -32,11 +32,28 @@ model Genre {
 }
 
 model SearchesLog {
-  id        Int       @id @default(autoincrement())
-  title     String
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  deletedAt DateTime?
+  id               Int       @id @default(autoincrement())
+  title            String?
+  addedToInfoAt    DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+}
+
+model SearchInfo {
+  id                Int     @id @default(autoincrement())
+  name              String
+  type              String
+  imdb              String?
+  info              Json?
+  description       String? @db.LongText
+  magnetCheckedAt   DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime?
+  deletedAt         DateTime?
+
+  searchTitles SearchTitles[]
+  magnetsLog   MagnetsLog[]
 }
 
 model SearchTitles {
@@ -56,12 +73,17 @@ model SearchTitles {
   genre        Genre?      @relation(fields: [genreId], references: [id])
 }
 
-enum VideoType {
-  MOVIE
-  SERIES
-  DOCUMENTAL
-  TUTORIAL
-  TRAILER
+model MagnetsLog {
+  id             Int      @id @default(autoincrement())
+  searchInfo_id  Int?
+  name           String   @db.VarChar(255)
+  magnetLink     String   @db.VarChar(255)
+  lastChecked    DateTime @default(now())
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime?
+  deletedAt      DateTime?
+
+  searchInfoId SearchInfo?   @relation(fields: [searchInfo_id], references: [id])
 }
 
 model MagnetTest {
@@ -79,6 +101,14 @@ model MagnetTest {
   searchTitleId SearchTitles? @relation(fields: [searchTitle_id], references: [id])
 }
 
+enum VideoType {
+  MOVIE
+  SERIES
+  DOCUMENTAL
+  TUTORIAL
+  TRAILER
+}
+
 model Videos {
   id             Int    @id @default(autoincrement())
   magnetTest_id  Int?
@@ -94,16 +124,6 @@ model Videos {
   metadata      SearchMetadata? @relation(fields: [metadata_id], references: [id])
   magnetTest    MagnetTest?     @relation(fields: [magnetTest_id], references: [id])
   searchTitleId SearchTitles?   @relation(fields: [searchTitle_id], references: [id])
-}
-
-model SearchInfo {
-  id          Int     @id @default(autoincrement())
-  name        String
-  type        String
-  info        Json
-  description String?
-
-  searchTitles SearchTitles[]
 }
 
 model SearchMetadata {
