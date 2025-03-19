@@ -2,9 +2,9 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/services/prisma.service';
 import { TraktApiService, TraktAuthService } from './api.traktv.service';
 import { SearchParamDto } from '../dto/create-traktv.dto';
-import { SearchInfo } from '@prisma/client';
+import { SearchMetadata } from '@prisma/client';
 
-type SearchInfoWithoutId = Omit<SearchInfo, 'id'>;
+type SearchMetadataWithoutId = Omit<SearchMetadata, 'id'>;
 
 @Injectable()
 export class TraktvService {
@@ -28,44 +28,53 @@ export class TraktvService {
   }
 
   async search(search: string) {        
-      const existingLog = await this.prisma.searchesLog.findFirst({
-        where: { title: search },
-      });
-    
-      if (existingLog) {
-        return existingLog;  
-        // return { message: 'El título ya existe, no se creó un nuevo registro' };
+      try {
+        const existingLog = await this.prisma.searchesLog.findFirst({ where: { title: search }, });
+      
+        if (existingLog) {
+          const update = await this.prisma.searchesLog.updateMany({
+            where: { title: { contains: search, },},
+            data: { searchCount: { increment: 1, }, },
+          });
+          
+          return update;
+        }
+      
+        return this.prisma.searchesLog.create({
+          data: { title: search, searchCount: 1 },
+        });
       }
-    
-      return this.prisma.searchesLog.create({
-        data: { title: search },
-      });
+      catch(error) {
+        
+      }
   }
 
-  async store_searches_to_searchInfo(showSearches?: boolean) { //adding trak data to SearchInfo to database
-      try {
+  async store_search_metadata(store?: boolean) { //adding trak data to SearchMetadata to database
+    try {
         const all_series = await this.prisma.searchesLog.findMany({
-          select: { 'id': true, 'title': true,},
+          select: { 'id': true, 'title': true, 'searchCount': true},
           where: { 'addedToInfoAt': null, },
         });
 
-        if (showSearches) return all_series;
+        if (store) {
+            let query_ = { page: 1, limit: 80, extended: 'full', };
+            for (let shows in all_series) {
+              query_['query'] = all_series[shows].title;
+              const traktv = await <any>this.trakSearch(query_, 'show');
 
-        let query_ = { page: 1, limit: 80, extended: 'full', };
-        for (let shows in all_series) {
-          query_['query'] = all_series[shows].title;
-          const traktv = await <any>this.trakSearch(query_, 'show');
+              this.storeTrakInfo(traktv, Number(all_series[shows].id));
 
-          this.storeTrakInfo(traktv, Number(all_series[shows].id));
+              console.log(all_series[shows].title+"\n");
+              
+              if (Number(shows) == 1) { //eliminar
+                break;
+              }
+            }
 
-          console.log(all_series[shows].title+"\n");
-          
-          if (Number(shows) == 1) { //eliminar
-            break;
-          }
+            return 'Todo ha sido enviado';
         }
-
-        return 'Todo ha sido enviado';
+        
+        return all_series;
       }
       catch(error) {
         throw new HttpException(error, HttpStatus.BAD_REQUEST);
@@ -75,18 +84,24 @@ export class TraktvService {
   async storeTrakInfo(trak_data: any, searchesLogID: number) {
       try {
         for (let item in trak_data) {
-          const existingSearchInfo = await this.prisma.searchInfo.findFirst({
+          const existingSearchMetadata = await this.prisma.searchMetadata.findFirst({
             where: { name: trak_data[item]?.show?.title },
           });
           
-          if (!existingSearchInfo) {
-            await this.prisma.searchInfo.create({
+          if (!existingSearchMetadata) {
+            await this.prisma.searchMetadata.create({
               data: {
                 name: trak_data[item]?.show?.title,
                 type: trak_data[item].type,
                 imdb: trak_data[item]?.show?.ids?.imdb,
                 info: trak_data[item],
                 description: trak_data[item]?.show?.overview,
+                genres: {
+                  connectOrCreate: trak_data[item]?.show?.genres.map((genreName: string) => ({
+                    where: { name: genreName },  // Busca si el género ya existe
+                    create: { name: genreName }  // Si no existe, lo crea
+                  }))
+                }
               }
             });
           }

@@ -1,4 +1,7 @@
+import seedContentTypes from './categories.seed';
+import seedGenreBanned from './genreBanned.seed';
 import seedGenres from './genres.seed';
+import seedPlatforms from './platforms.seed';
 import seedShows from './shows.seed';
 
 class Seed {
@@ -8,6 +11,9 @@ class Seed {
     this.seeds = {
       genres: seedGenres,
       searchesLog: seedShows,
+      contentType: seedContentTypes,
+      platforms: seedPlatforms,
+      genreBanned: seedGenreBanned,
     };
   }
 

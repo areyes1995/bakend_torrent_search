@@ -49,12 +49,12 @@ export default async function seedSeries() {
 
   for (const title of series) {
     const exists = await prisma.searchesLog.findFirst({
-      where: { title: title.toLowerCase() },
+      where: { title: title.toLowerCase(), },
     });
 
     if (!exists) {
       await prisma.searchesLog.create({
-        data: { title: title.toLowerCase() },
+        data: { title: title.toLowerCase(), searchCount: 0 },
       });
     }
   }

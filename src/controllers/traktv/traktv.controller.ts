@@ -35,12 +35,11 @@ export class TraktvController {
   
   @Get('search/:search')
   async search(@Param() param: SearchParamDto) {
-    const title = param.search.toString();
-    
-    const trak_data = await this.traktvService.store_searches_to_searchInfo(); //find searches and create searchInfo    
+    const trak_data = await this.traktvService.store_search_metadata(true);//find searches and create searchMetadata
     
     return trak_data;
 
+    // return this.traktvService.search(param.search.toString())
     // throw new HttpException('Not found.', HttpStatus.BAD_REQUEST);
   }
 }
