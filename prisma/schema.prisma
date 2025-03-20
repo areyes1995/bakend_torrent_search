@@ -48,7 +48,7 @@ model Platforms {
   deletedAt DateTime?
 }
 
-model genreBanned {
+model GenreBanned {
   id        Int       @id @default(autoincrement())
   name      String    @unique @db.VarChar(50)
   createdAt DateTime  @default(now())

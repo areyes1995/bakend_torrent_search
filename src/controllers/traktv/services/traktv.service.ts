@@ -1,14 +1,14 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/services/prisma.service';
+import { PrismaService } from 'src/services/prisma/prisma.service';
 import { TraktApiService, TraktAuthService } from './api.traktv.service';
 import { SearchParamDto } from '../dto/create-traktv.dto';
 import { SearchMetadata } from '@prisma/client';
 
-type SearchMetadataWithoutId = Omit<SearchMetadata, 'id'>;
+// type SearchMetadataWithoutId = Omit<SearchMetadata, 'id'>;
 
 @Injectable()
 export class TraktvService {
-  constructor(private prisma: PrismaService, public readonly authService: TraktAuthService, public readonly apiService: TraktApiService, ) { }
+  constructor(public prisma: PrismaService, public readonly authService: TraktAuthService, public readonly apiService: TraktApiService, ) { }
   
   createUsers(data: any) {
     
@@ -51,6 +51,10 @@ export class TraktvService {
 
   async store_search_metadata(store?: boolean) { //adding trak data to SearchMetadata to database
     try {
+        const banned_genres = await this.prisma.genreBanned.findMany( { 
+          select: { 'id': true, 'name': true, }, 
+        });
+
         const all_series = await this.prisma.searchesLog.findMany({
           select: { 'id': true, 'title': true, 'searchCount': true},
           where: { 'addedToInfoAt': null, },
@@ -64,7 +68,7 @@ export class TraktvService {
 
               this.storeTrakInfo(traktv, Number(all_series[shows].id));
 
-              console.log(all_series[shows].title+"\n");
+              // console.log(all_series[shows].title+"\n");
               
               if (Number(shows) == 1) { //eliminar
                 break;
@@ -83,30 +87,37 @@ export class TraktvService {
 
   async storeTrakInfo(trak_data: any, searchesLogID: number) {
       try {
-        // const banned_genres = await this.prisma.contentType.findMany();
+        const banned_genre = await this.prisma.genreBanned.findMany( { 
+          select: { 'name': true, }, 
+        });
 
-        for (let item in trak_data) {
-          const existingSearchMetadata = await this.prisma.searchMetadata.findFirst({
-            where: { name: trak_data[item]?.show?.title },
-          });
-          
-          if (!existingSearchMetadata) {
-            await this.prisma.searchMetadata.create({
-              data: {
-                name: trak_data[item]?.show?.title,
-                type: trak_data[item].type,
-                imdb: trak_data[item]?.show?.ids?.imdb,
-                info: trak_data[item],
-                description: trak_data[item]?.show?.overview,
-                genres: {
-                  connectOrCreate: trak_data[item]?.show?.genres.map((genreName: string) => ({
-                    where: { name: genreName },  // Busca si el género ya existe
-                    create: { name: genreName }  // Si no existe, lo crea
-                  }))
-                }
-              }
+        for (let item in trak_data) {          
+          const hasBannedGenre = banned_genre.some(banned =>
+                trak_data[item]?.show?.genres.includes(banned.name) );
+
+          if (!hasBannedGenre) {
+            const existingSearchMetadata = await this.prisma.searchMetadata.findFirst({
+              where: { name: trak_data[item]?.show?.title },
             });
-          }
+
+            if (!existingSearchMetadata) {
+              await this.prisma.searchMetadata.create({
+                data: {
+                  name: trak_data[item]?.show?.title,
+                  type: trak_data[item].type,
+                  imdb: trak_data[item]?.show?.ids?.imdb,
+                  info: trak_data[item],
+                  description: trak_data[item]?.show?.overview,
+                  genres: {
+                    connectOrCreate: trak_data[item]?.show?.genres.map((genreName: string) => ({
+                      where: { name: genreName },  // Busca si el género ya existe
+                      create: { name: genreName }  // Si no existe, lo crea
+                    }))
+                  }
+                }
+              });
+            }
+          }      
         }
       }
       catch(error) {

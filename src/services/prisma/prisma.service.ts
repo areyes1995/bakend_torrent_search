@@ -6,6 +6,10 @@ export class PrismaService extends PrismaClient implements OnModuleInit {
   async onModuleInit() {
     await this.$connect();
   }
+
+  async onModuleDestroy() {
+    await this.$disconnect();
+  }
 }
 
 //este codigo es de la documentacion de nest prisma, esto es lo que usaremos para conectar la app con LA BASE DE DATOS.

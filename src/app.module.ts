@@ -3,6 +3,7 @@ import { TasksModule } from './controllers/tasks/tasks.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { TraktvModule } from './controllers/traktv/traktv.module';
 import { AuthModule } from './controllers/auth/auth.module';
+import { KernelService } from './services/cron/kernel.service';
 
 @Module({
   imports: [ 
@@ -12,7 +13,9 @@ import { AuthModule } from './controllers/auth/auth.module';
     AuthModule,
   ],
   // controllers: [TasksController],
-  // providers: [AppService],
+  providers: [
+    KernelService,
+  ],
 })
 export class AppModule {}
 //si quiero crear un recurso completo, yo sea para WEBSOCKET o para un simple REST API usa
