@@ -14,7 +14,7 @@ import { KernelService } from './services/cron/kernel.service';
   ],
   // controllers: [TasksController],
   providers: [
-    KernelService,
+    // KernelService,
   ],
 })
 export class AppModule {}

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateTaskDto } from './dto/create-task.dto';
-import { PrismaService } from 'src/services/prisma/prisma.service';
+import { PrismaService } from 'prisma/prisma.service';
 
 
 @Injectable()

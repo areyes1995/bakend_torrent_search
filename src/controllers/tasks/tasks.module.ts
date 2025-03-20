@@ -2,7 +2,7 @@ import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/c
 import { TasksController } from './tasks.controller';
 import { TasksService } from './tasks.service';
 import { LoggerMiddleware } from './logger/logger.middleware';
-import { PrismaService } from 'src/services/prisma/prisma.service';
+import { PrismaService } from 'prisma/prisma.service';
 import { MyTestService } from './myTest.service';
 
 @Module({

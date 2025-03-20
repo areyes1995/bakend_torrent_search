@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/services/prisma/prisma.service';
+import { PrismaService } from 'prisma/prisma.service';
 import { TraktApiService, TraktAuthService } from './api.traktv.service';
 import { SearchParamDto } from '../dto/create-traktv.dto';
 import { SearchMetadata } from '@prisma/client';
