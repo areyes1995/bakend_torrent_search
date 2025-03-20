@@ -13,3 +13,4 @@ export class HttpRequestService {
     }
   }
 }
+// http://localhost:9117/api/v2.0/indexers/all/results?imdbid=tt2661044&apikey=eaytotl3kin4iyhf7aostrnhms0ait6v
