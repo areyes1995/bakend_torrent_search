@@ -5,6 +5,7 @@ export default async function seedContentTypes() {
   const contentTypes = [
     "Movie",
     "Series",
+    "Shows",
     "OVA",
     "Special",
     "Short Film",

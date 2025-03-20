@@ -83,6 +83,8 @@ export class TraktvService {
 
   async storeTrakInfo(trak_data: any, searchesLogID: number) {
       try {
+        // const banned_genres = await this.prisma.contentType.findMany();
+
         for (let item in trak_data) {
           const existingSearchMetadata = await this.prisma.searchMetadata.findFirst({
             where: { name: trak_data[item]?.show?.title },

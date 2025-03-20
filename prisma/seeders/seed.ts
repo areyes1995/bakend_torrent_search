@@ -1,4 +1,4 @@
-import seedContentTypes from './categories.seed';
+import seedContentTypes from './contentType.seed';
 import seedGenreBanned from './genreBanned.seed';
 import seedGenres from './genres.seed';
 import seedPlatforms from './platforms.seed';

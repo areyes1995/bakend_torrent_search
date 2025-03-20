@@ -25,7 +25,7 @@ export class TraktvController {
     }
   }
 
-  @Get('search-show') //search?query=the%20100&type=show&page=1&limit=10&extended=images
+  @Get('search-show') //search?query=the%20100&type=show&page=1&limit=10&extended=full
   async searchShow(@Query() query: Record<string, any>) {
     let { type, showtrak, ...query_ } = query;
     const data = this.traktvService.trakSearch(query_, type);
