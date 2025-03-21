@@ -67,20 +67,22 @@ model SearchesLog {
 }
 
 model SearchMetadata {
-  id                Int     @id @default(autoincrement())
-  name              String
-  type              String
-  imdb              String?
-  info              Json?
-  description       String? @db.LongText
-  magnetCheckedAt   DateTime?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime?
-  deletedAt         DateTime?
+  id                  Int     @id @default(autoincrement())
+  search_metrics_id   Int?
+  name                String
+  type                String
+  imdb                String?
+  info                Json?
+  description         String? @db.LongText
+  magnetCheckedAt     DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime?
+  deletedAt           DateTime?
 
-  genres Genre[]  @relation("SearchGenres")
-  searchTitles SearchTitles[]
-  magnetsLog   MagnetsLog[]
+  metrics       SearchMetrics? @relation(fields: [search_metrics_id], references: [id])
+  genres        Genre[]  @relation("SearchGenres")
+  searchTitles  SearchTitles[]
+  magnetsLog    MagnetsLog[]
 }
 
 model SearchTitles {
@@ -148,7 +150,7 @@ model Videos {
   viewsCount     Int?
   likesCount     Int?
 
-  metadata      SearchMetrics? @relation(fields: [metadata_id], references: [id])
+  // metadata      SearchMetrics? @relation(fields: [metadata_id], references: [id])
   magnetTest    MagnetTest?     @relation(fields: [magnetTest_id], references: [id])
   searchTitleId SearchTitles?   @relation(fields: [searchTitle_id], references: [id])
 }
@@ -161,5 +163,5 @@ model SearchMetrics {
   wishListCount Int?
   ViewsCount    Int?
 
-  metadata Videos[]
+  metadata SearchMetadata[]
 }

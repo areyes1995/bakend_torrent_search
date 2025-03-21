@@ -50,29 +50,52 @@ export class TraktAuthService {
 @Injectable()
 export class TraktApiService {
   private baseUrl = 'https://api.trakt.tv';
+  public token:string | null;
+  public header:any = {};
 
   constructor(private readonly authService: TraktAuthService) {}
 
-  async search(query: string, type: string) {
-    const token = this.authService.getToken();
+  setHeader() {
+    this.token = this.authService.getToken();
 
-    const url = `${this.baseUrl}/search/${type}?${query}`;
-
-    try {
-      const response = await axios.get(url, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'trakt-api-version': '2',
-          'trakt-api-key': process.env.TRAK_CLIENT_ID || '',
-        },
-      });
-      return response.data;
-    } catch (error) {
-      // console.error('Error en la búsqueda:', error.response?.data || error.message);
-      throw new HttpException('Error al realizar la búsqueda en Trakt', HttpStatus.INTERNAL_SERVER_ERROR);
+    this.header = {
+      Authorization: `Bearer ${this.token}`,
+      'Content-Type': 'application/json',
+      'trakt-api-version': '2',
+      'trakt-api-key': process.env.TRAK_CLIENT_ID || '',
     }
   }
+  async search(query: string, type: string) {
+    const url = `${this.baseUrl}/search/${type}?${query}`;
+
+    this.setHeader();
+
+    return await axios.get(url, {
+      headers: this.header,
+    }).then((res) => {
+      return res.data;
+    }).catch(error => {
+      throw new HttpException('Error al realizar la búsqueda en Trakt', HttpStatus.INTERNAL_SERVER_ERROR);
+      // console.error('Error en la búsqueda:', error.response?.data || error.message);
+    });
+  }
+
+  async getShowsReference(imdb: string, reference: string, showTotal?: boolean) {
+    const url = `${this.baseUrl}/shows/${imdb}/${reference}`;
+
+    this.setHeader();
+
+    return await axios.get(url, {
+      headers: this.header,
+    }).then((res) => {
+      if (showTotal) return res.data[res.data.length-1]
+
+      return res.data;
+    }).catch(error => {
+      throw new HttpException('Error al realizar la búsqueda en Trakt', HttpStatus.INTERNAL_SERVER_ERROR);
+    });
+  }
+
 }
 
 //search?query=the%20100&type=show&page=1&limit=10&extended=images

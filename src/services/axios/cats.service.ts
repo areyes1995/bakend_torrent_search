@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
-import { Observable, catchError, map, throwError } from 'rxjs';
-import { AxiosResponse, } from 'axios';
+import axios from 'axios';
+import { Observable, from, catchError, throwError } from 'rxjs';
 
 interface Cat { [key: string]: any }
 
@@ -10,51 +9,55 @@ export class CatsService {
   private apiBase = '';
   public url = '';
 
-  constructor(private readonly httpService: HttpService,) {
+  constructor() {
     this.apiBase = this.url ?? this.apiBase;
   }
 
   // Método GET
   findAll(url?: string): Observable<Cat[]> {
-    return this.httpService.get<Cat[]>(this.apiBase+url).pipe(
-      map((response: AxiosResponse<Cat[]>) => response.data),
+    return from(
+      axios.get<Cat[]>(this.apiBase + url).then((response) => response.data)
+    ).pipe(
       catchError((error) => {
         console.error('Error en findAll:', error);
         return throwError(() => new Error('Error al obtener los gatos'));
-      }),
+      })
     );
   }
 
   // Método POST
-  create(url: string, cat: Cat,): Observable<Cat> {
-    return this.httpService.post<Cat>(this.apiBase+url, cat).pipe(
-      map((response: AxiosResponse<Cat>) => response.data),
+  create(url: string, cat: Cat): Observable<Cat> {
+    return from(
+      axios.post<Cat>(this.apiBase + url, cat).then((response) => response.data)
+    ).pipe(
       catchError((error) => {
         console.error('Error en create:', error);
         return throwError(() => new Error('Error al crear el gato'));
-      }),
+      })
     );
   }
 
   // Método PUT
   update(url: string, cat: Cat): Observable<Cat> {
-    return this.httpService.put<Cat>(this.apiBase+url, cat).pipe(
-      map((response: AxiosResponse<Cat>) => response.data),
+    return from(
+      axios.put<Cat>(this.apiBase + url, cat).then((response) => response.data)
+    ).pipe(
       catchError((error) => {
         console.error('Error en update:', error);
         return throwError(() => new Error('Error al actualizar el gato'));
-      }),
+      })
     );
   }
 
   // Método DELETE
   remove(url: string): Observable<any> {
-    return this.httpService.delete<void>(this.apiBase+url).pipe(
-      map(() => null),
+    return from(
+      axios.delete(this.apiBase + url).then(() => null)
+    ).pipe(
       catchError((error) => {
         console.error('Error en remove:', error);
         return throwError(() => new Error('Error al eliminar el gato'));
-      }),
+      })
     );
   }
 }
