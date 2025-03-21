@@ -5,7 +5,7 @@ import { Request, Response } from 'express';
 
 @Controller()
 export class TraktvController {
-  constructor(private readonly traktvService: TraktvService,) {}
+  constructor(private readonly traktvService: TraktvService, ) {}
 
   @Get('login')
   @Redirect()
@@ -38,6 +38,14 @@ export class TraktvController {
     const trak_data = await this.traktvService.store_search_metadata(true);
     
     return trak_data;
+    // throw new HttpException('Not found.', HttpStatus.BAD_REQUEST);
+  }
+  
+  @Get('jackett')
+  async jackett() {
+    // const trak_data = await this.jackettService.getRequest();
+    
+    // return trak_data;
     // throw new HttpException('Not found.', HttpStatus.BAD_REQUEST);
   }
 }

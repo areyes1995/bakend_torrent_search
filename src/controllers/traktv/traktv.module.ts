@@ -6,6 +6,6 @@ import { PrismaService } from 'prisma/prisma.service';
 
 @Module({
   controllers: [TraktvController],
-  providers: [TraktvService, TraktAuthService, TraktApiService, PrismaService],
+  providers: [TraktvService, TraktAuthService, TraktApiService, PrismaService,],
 })
 export class TraktvModule {}

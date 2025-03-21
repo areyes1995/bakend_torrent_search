@@ -4,6 +4,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { TraktvModule } from './controllers/traktv/traktv.module';
 import { AuthModule } from './controllers/auth/auth.module';
 import { KernelService } from './services/cron/kernel.service';
+import { CatsService } from './services/axios/cats.service';
 
 @Module({
   imports: [ 
