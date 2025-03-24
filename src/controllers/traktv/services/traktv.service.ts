@@ -49,10 +49,6 @@ export class TraktvService {
 
   async store_search_metadata(store?: boolean) { //adding trak data to SearchMetadata to database
     try {
-        const banned_genres = await this.prisma.genreBanned.findMany( { 
-          select: { 'id': true, 'name': true, }, 
-        });
-
         const all_series = await this.prisma.searchesLog.findMany({
           select: { 'id': true, 'title': true, 'searchCount': true},
           where: { 'addedToInfoAt': null, },
@@ -73,7 +69,7 @@ export class TraktvService {
               }
             }
 
-            return 'Todo ha sido enviado';
+            return { message: 'Todo ha sido enviado', status: true, };
         }
         
         return all_series;
@@ -85,15 +81,12 @@ export class TraktvService {
 
   async storeTrakInfo(trak_data: any, searchesLogID: number) {
       try {
-        const banned_genre = await this.prisma.genreBanned.findMany( { 
-          select: { 'name': true, }, 
-        });
+        const banned_genre = await this.prisma.genreBanned.findMany({  select: { 'name': true, }, });
 
         for (let item in trak_data) {          
-          const hasBannedGenre = banned_genre.some(banned =>
-                trak_data[item]?.show?.genres.includes(banned.name) );
+          const hasBannedGenre = banned_genre.some(banned => trak_data[item]?.show?.genres.includes(banned.name) );
 
-          if (!hasBannedGenre) {
+          if (!hasBannedGenre) { //si no hay baneados
             const existingSearchMetadata = await this.prisma.searchMetadata.findFirst({
               where: { name: trak_data[item]?.show?.title },
             });
@@ -101,40 +94,72 @@ export class TraktvService {
             if (!existingSearchMetadata) {
               await this.prisma.searchMetadata.create({
                 data: {
-                  name: trak_data[item]?.show?.title,
-                  type: trak_data[item].type,
-                  imdb: trak_data[item]?.show?.ids?.imdb,
-                  info: trak_data[item],
-                  description: trak_data[item]?.show?.overview,
-                  genres: {
-                    connectOrCreate: trak_data[item]?.show?.genres.map((genreName: string) => ({
-                      where: { name: genreName },  // Busca si el género ya existe
-                      create: { name: genreName }  // Si no existe, lo crea
+                  'name': trak_data[item]?.show?.title,
+                  'type': trak_data[item].type,
+                  'imdb': trak_data[item]?.show?.ids?.imdb,
+                  'info': trak_data[item],
+                  'description': trak_data[item]?.show?.overview,
+                  'genres': {
+                    'connectOrCreate': trak_data[item]?.show?.genres.map((genreName: string) => ({
+                      'where': { name: genreName },  // Busca si el género ya existe
+                      'create': { name: genreName }  // Si no existe, lo crea
                     }))
                   }
                 }
+              }).catch((error) => {
+                throw new HttpException('Error while creating [searchMetadata]', HttpStatus.INTERNAL_SERVER_ERROR);
               });
+
             }
           }      
         }
       }
       catch(error) {
-        throw new HttpException('Error while storing [search info]', HttpStatus.BAD_REQUEST);
+        throw new HttpException('Error while storing [search info]', HttpStatus.INTERNAL_SERVER_ERROR);
       }
 
-      try {
-        await this.prisma.searchesLog.update({
-          where: {
-            id: searchesLogID,
-          },
-          data: {
-            addedToInfoAt: new Date(),
-          },
-        });
-      }
-      catch(error) {
-        throw new HttpException('Error while updating [searches]', HttpStatus.BAD_REQUEST);
-      }
+      await this.prisma.searchesLog.update({
+        where: { id: searchesLogID, },
+        data: { addedToInfoAt: new Date(), },
+      }).catch((error) => {
+        throw new HttpException('Error while updating [searches]', HttpStatus.INTERNAL_SERVER_ERROR);
+      });
+  }
+
+  async addSeasons() {
+    const metadata = await this.prisma.searchMetadata.findMany({
+      where: {
+        NOT: { imdb: null, },
+        OR: [ { metrics: null }, { metrics: { seasonCount: null } } ]
+      },
+      select: { id: true, imdb: true, },
+    }).catch((error) => {
+      throw new HttpException('Error while finding [metrics season]', HttpStatus.INTERNAL_SERVER_ERROR);
+    });
+
+    let count = 0;
+    for (let item in metadata) {
+      const season = await this.apiService.getShowsReference(metadata[item].imdb ?? '', 'seasons', true).catch((error) => {
+        throw new HttpException('Error while finding [metrics season]', HttpStatus.INTERNAL_SERVER_ERROR);
+      });
+
+      this.prisma.searchMetrics.create({
+        data: {
+          seasonCount: season,
+          metadata: {
+            connect: { id: metadata[item].id }
+          } 
+        }
+      }).catch((error) => {
+        throw new HttpException('Error while addings [seasons]', HttpStatus.INTERNAL_SERVER_ERROR);
+      });
+
+      count++;
+
+      if (metadata.length > 1) new Promise(resolve => setTimeout(resolve, 2000));
+    }
+
+    return { message: 'everything is added successfully', status: true, count }
   }
 
 }

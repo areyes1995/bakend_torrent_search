@@ -1,5 +1,6 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import axios from 'axios';
+import { PrismaService } from 'prisma/prisma.service';
 
 @Injectable()
 export class TraktAuthService {
@@ -7,7 +8,11 @@ export class TraktAuthService {
   private clientSecret = process.env.TRAK_CLIENT_SECRET || '';
   private redirectUri = process.env.TRAK_REDIRECT_URI || '';
   private token: string | null = null;
+  private refreshToken: string | null = null;
 
+  constructor(private readonly prisma: PrismaService) {}
+
+  // URL para autorización
   getAuthorizationUrl(): string {
     const url = `https://trakt.tv/oauth/authorize`;
     const params = new URLSearchParams({
@@ -17,6 +22,33 @@ export class TraktAuthService {
       scope: 'public',
     });
     return `${url}?${params.toString()}`;
+  }
+
+  async loadTokensFromDb(): Promise<void> {
+    const storedToken = await this.prisma.traktvAuth_.findUnique({
+      where: { id: 1 },
+    });
+
+    if (storedToken) {
+      this.refreshToken = storedToken.refresh_token;
+    }
+  }
+
+  async getToken(): Promise<string> {
+    if (!this.token) {
+      await this.loadTokensFromDb();
+      if (this.refreshToken) {
+        await this.refreshAccessToken();
+      } else {
+        throw new HttpException('No token access. you must login first of all.', HttpStatus.UNAUTHORIZED);
+      }
+    }
+
+    try {
+      return this.token!;
+    } catch (error) {
+      throw new HttpException('Error while refreshing token.', HttpStatus.UNAUTHORIZED);
+    }
   }
 
   async getAccessToken(code: string): Promise<any> {
@@ -34,70 +66,99 @@ export class TraktAuthService {
         headers: { 'Content-Type': 'application/json' },
       });
       this.token = response.data.access_token;
+      this.refreshToken = response.data.refresh_token;
+
+      await this.saveTokensInDb(this.refreshToken);
+
       return this.token;
     } catch (error) {
-      // console.error('Error al obtener el token de acceso:', error.response?.data || error.message);
       throw new HttpException('Error al obtener el token de acceso', HttpStatus.INTERNAL_SERVER_ERROR);
     }
   }
 
-  getToken(): string {
-    if (!this.token) throw new HttpException('No hay un token de acceso. Inicia sesión primero.', HttpStatus.UNAUTHORIZED);
-    return this.token;
+  async refreshAccessToken(): Promise<any> {
+    if (!this.refreshToken) {
+      throw new HttpException('No se encontró un refresh token para refrescar el token de acceso.', HttpStatus.UNAUTHORIZED);
+    }
+
+    try {
+      const response = await axios.post(`https://trakt.tv/oauth/token`, {
+        client_id: this.clientId,
+        client_secret: this.clientSecret,
+        refresh_token: this.refreshToken,
+        grant_type: 'refresh_token',
+      }, {
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      
+      this.token = response.data.access_token;
+      this.refreshToken = response.data.refresh_token || this.refreshToken;
+      await this.saveTokensInDb(this.refreshToken);
+
+      return this.token;
+    } catch (error) {
+      throw new HttpException('Error while refreshing token access.', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
   }
+
+  async saveTokensInDb(refresh_token: any) {
+    await this.prisma.traktvAuth_.upsert({
+      where: { id: 1 },
+      update: { refresh_token },
+      create: { refresh_token },
+    });
+  }
+
 }
+
 
 @Injectable()
 export class TraktApiService {
   private baseUrl = 'https://api.trakt.tv';
-  public token:string | null;
-  public header:any = {};
+  private token: string | null = null;
+  private header: any = {};
 
   constructor(private readonly authService: TraktAuthService) {}
 
-  setHeader() {
-    this.token = this.authService.getToken();
-
+  async setHeader() {
+    this.token = await this.authService.getToken();
     this.header = {
       Authorization: `Bearer ${this.token}`,
       'Content-Type': 'application/json',
       'trakt-api-version': '2',
       'trakt-api-key': process.env.TRAK_CLIENT_ID || '',
-    }
+    };
   }
+
+  // Realizar búsqueda
   async search(query: string, type: string) {
     const url = `${this.baseUrl}/search/${type}?${query}`;
+    await this.setHeader();
 
-    this.setHeader();
-
-    return await axios.get(url, {
-      headers: this.header,
-    }).then((res) => {
-      return res.data;
-    }).catch(error => {
-      throw new HttpException('Error al realizar la búsqueda en Trakt', HttpStatus.INTERNAL_SERVER_ERROR);
-      // console.error('Error en la búsqueda:', error.response?.data || error.message);
-    });
+    try {
+      const response = await axios.get(url, {
+        headers: this.header,
+      });
+      return response.data;
+    } catch (error) {
+      throw new HttpException('Error while searching on Trakt', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
   }
 
+  // Obtener cualquier referencias de shows
   async getShowsReference(imdb: string, reference: string, showTotal?: boolean) {
     const url = `${this.baseUrl}/shows/${imdb}/${reference}`;
+    await this.setHeader();
 
-    this.setHeader();
-
-    return await axios.get(url, {
-      headers: this.header,
-    }).then((res) => {
-      if (showTotal) return res.data[res.data.length-1]
-
-      return res.data;
-    }).catch(error => {
-      throw new HttpException('Error al realizar la búsqueda en Trakt', HttpStatus.INTERNAL_SERVER_ERROR);
-    });
+    try {
+      const response = await axios.get(url, {
+        headers: this.header,
+      });
+      if (showTotal) return response.data.length;
+      return response.data;
+    } catch (error) {
+      throw new HttpException('Error while searching on Trakt', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
   }
-
 }
-
-//search?query=the%20100&type=show&page=1&limit=10&extended=images
-// https://eztv.re/api/get-torrents?limit=100&imdb_id=${id}&page=${page}
-// Jackett https://varhowto.com/install-jackett-ubuntu-20-04/

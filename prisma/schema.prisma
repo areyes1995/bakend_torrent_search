@@ -21,6 +21,14 @@ model User {
   updatedAt DateTime @updatedAt
 }
 
+model TraktvAuth_ {
+  id                 Int      @id @default(autoincrement())
+  refresh_token      String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime?
+  deletedAt          DateTime?
+}
+
 model Genre {
   id        Int       @id @default(autoincrement())
   name      String    @unique @db.VarChar(50)
@@ -85,6 +93,16 @@ model SearchMetadata {
   magnetsLog    MagnetsLog[]
 }
 
+model SearchMetrics {
+  id            Int  @id @default(autoincrement())
+  seasonCount   Int? //cuantas season en total tiene
+  episodesCount Int?
+  favoriteCount Int?
+  wishListCount Int?
+  ViewsCount    Int?
+
+  metadata SearchMetadata[]
+}
 model SearchTitles {
   id            Int       @id @default(autoincrement())
   genreId       Int?
@@ -155,13 +173,4 @@ model Videos {
   searchTitleId SearchTitles?   @relation(fields: [searchTitle_id], references: [id])
 }
 
-model SearchMetrics {
-  id            Int  @id @default(autoincrement())
-  seasonCount   Int? //cuantas season en total tiene
-  episodesCount Int?
-  favoriteCount Int?
-  wishListCount Int?
-  ViewsCount    Int?
 
-  metadata SearchMetadata[]
-}
