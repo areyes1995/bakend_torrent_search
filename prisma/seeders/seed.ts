@@ -1,5 +1,4 @@
 import seedContentTypes from './contentType.seed';
-import seedGenreBanned from './genreBanned.seed';
 import seedGenres from './genres.seed';
 import seedPlatforms from './platforms.seed';
 import seedShows from './shows.seed';
@@ -13,7 +12,6 @@ class Seed {
       searchesLog: seedShows,
       contentType: seedContentTypes,
       platforms: seedPlatforms,
-      genreBanned: seedGenreBanned,
     };
   }
 

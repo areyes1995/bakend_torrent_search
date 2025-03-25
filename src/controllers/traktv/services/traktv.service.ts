@@ -59,7 +59,7 @@ export class TraktvService {
             for (let shows in all_series) {
               query_['query'] = all_series[shows].title;
               const traktv = await <any>this.trakSearch(query_, 'show');
-
+              
               this.storeTrakInfo(traktv, Number(all_series[shows].id));
 
               // console.log(all_series[shows].title+"\n");
@@ -81,9 +81,9 @@ export class TraktvService {
 
   async storeTrakInfo(trak_data: any, searchesLogID: number) {
       try {
-        const banned_genre = await this.prisma.genreBanned.findMany({  select: { 'name': true, }, });
+        const banned_genre = await this.prisma.genre.findMany({  select: { 'name': true, }, where: { banned: true } });
 
-        for (let item in trak_data) {          
+        for (let item in trak_data) {
           const hasBannedGenre = banned_genre.some(banned => trak_data[item]?.show?.genres.includes(banned.name) );
 
           if (!hasBannedGenre) { //si no hay baneados
@@ -91,7 +91,7 @@ export class TraktvService {
               where: { name: trak_data[item]?.show?.title },
             });
 
-            if (!existingSearchMetadata) {
+            if (!existingSearchMetadata) {              
               await this.prisma.searchMetadata.create({
                 data: {
                   'name': trak_data[item]?.show?.title,
@@ -99,19 +99,26 @@ export class TraktvService {
                   'imdb': trak_data[item]?.show?.ids?.imdb,
                   'info': trak_data[item],
                   'description': trak_data[item]?.show?.overview,
-                  'genres': {
+                  'genres': { //para conectar generos de forma many to many a las diferentes series
                     'connectOrCreate': trak_data[item]?.show?.genres.map((genreName: string) => ({
                       'where': { name: genreName },  // Busca si el género ya existe
                       'create': { name: genreName }  // Si no existe, lo crea
                     }))
-                  }
+                  },
+                  ...(trak_data[item]?.show?.network && {
+                    'platforms': {
+                      'connectOrCreate': {
+                        'where': { name: trak_data[item]?.show?.network },
+                        'create': { name: trak_data[item]?.show?.network },
+                      },
+                    },
+                  }),
                 }
               }).catch((error) => {
                 throw new HttpException('Error while creating [searchMetadata]', HttpStatus.INTERNAL_SERVER_ERROR);
               });
-
             }
-          }      
+          }
         }
       }
       catch(error) {

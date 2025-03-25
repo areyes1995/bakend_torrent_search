@@ -32,6 +32,7 @@ model TraktvAuth_ {
 model Genre {
   id        Int       @id @default(autoincrement())
   name      String    @unique @db.VarChar(50)
+  banned    Boolean?
   createdAt DateTime  @default(now())
   updatedAt DateTime?
   deletedAt DateTime?
@@ -41,22 +42,6 @@ model Genre {
 }
 
 model ContentType {
-  id        Int       @id @default(autoincrement())
-  name      String    @unique @db.VarChar(50)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime?
-  deletedAt DateTime?
-}
-
-model Platforms {
-  id        Int       @id @default(autoincrement())
-  name      String    @unique @db.VarChar(50)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime?
-  deletedAt DateTime?
-}
-
-model GenreBanned {
   id        Int       @id @default(autoincrement())
   name      String    @unique @db.VarChar(50)
   createdAt DateTime  @default(now())
@@ -77,6 +62,7 @@ model SearchesLog {
 model SearchMetadata {
   id                  Int     @id @default(autoincrement())
   search_metrics_id   Int?
+  network_platform_id   Int?
   name                String
   type                String
   imdb                String?
@@ -88,15 +74,26 @@ model SearchMetadata {
   deletedAt           DateTime?
 
   metrics       SearchMetrics? @relation(fields: [search_metrics_id], references: [id])
+  platforms     Platforms? @relation(fields: [network_platform_id], references: [id])
   genres        Genre[]  @relation("SearchGenres")
   searchTitles  SearchTitles[]
   magnetsLog    MagnetsLog[]
 }
 
+model Platforms {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique @db.VarChar(50)
+  banned    Boolean?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime?
+  deletedAt DateTime?
+
+  metadata SearchMetadata[]
+}
+
 model SearchMetrics {
   id            Int  @id @default(autoincrement())
-  seasonCount   Int? //cuantas season en total tiene
-  episodesCount Int?
+  seasonCount   Int?
   favoriteCount Int?
   wishListCount Int?
   ViewsCount    Int?
