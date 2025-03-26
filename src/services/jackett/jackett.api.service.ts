@@ -36,6 +36,28 @@ export class JackettService {
     
     return findAll;
   }
+
+  filterSeason(names: string[], targetSeason: string): string[] {
+    const seasonPattern = new RegExp(`\\bS0?${targetSeason}\\b(?!E\\d+)(?!\\sS0?\\d+)`, 'i');
+    
+    return names.filter(name => seasonPattern.test(name));
+  }
+
+  filterBySeasonAndName(names: string[], targetSeason: string, targetNames: string[]): string[] {
+    const filteredBySeason = this.filterSeason(names, targetSeason);
+    
+    return filteredBySeason.filter(name => 
+      targetNames.some(searchTerm => name.toLowerCase().includes(searchTerm))
+    );
+  }
+
+  filterByName(names: string[], targetNames: string[]): string[] {
+    return names.filter(name => 
+      targetNames.some(searchTerm => name.toLowerCase().includes(searchTerm))
+    );
+  }
+
+  
 }
 
 // http://localhost:9117/api/v2.0/indexers/all/results?imdbid=tt2661044&apikey=eaytotl3kin4iyhf7aostrnhms0ait6v

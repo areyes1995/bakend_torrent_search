@@ -1,4 +1,4 @@
-import { TraktvService } from "src/controllers/traktv/services/traktv.service";
+import { TraktvService } from "src/services/traktv/traktv.service";
 
 class AddSeasonData {
     constructor(private readonly traktvService: TraktvService) {}

@@ -1,10 +1,13 @@
 import { Module } from '@nestjs/common';
-import { TasksModule } from './controllers/tasks/tasks.module';
 import { ScheduleModule } from '@nestjs/schedule';
-import { TraktvModule } from './controllers/traktv/traktv.module';
+import { PrismaService } from 'prisma/prisma.service';
+import { LoggerService } from './logger/logger.service';
 import { AuthModule } from './controllers/auth/auth.module';
 import { KernelService } from './services/cron/kernel.service';
-import { CatsService } from './services/axios/cats.service';
+import { TasksModule } from './controllers/tasks/tasks.module';
+import { TraktvService } from './services/traktv/traktv.service';
+import { TraktvModule } from './controllers/traktv/traktv.module';
+import { TraktApiService, TraktAuthService } from './services/traktv/api.traktv.service';
 
 @Module({
   imports: [ 
@@ -15,8 +18,16 @@ import { CatsService } from './services/axios/cats.service';
   ],
   // controllers: [TasksController],
   providers: [
-    // KernelService,
+    LoggerService,
+    KernelService,
+    TraktvService,
+    TraktAuthService,
+    TraktApiService,
+    PrismaService,
   ],
+  exports: [
+    LoggerService,
+  ]
 })
 export class AppModule {}
 //si quiero crear un recurso completo, yo sea para WEBSOCKET o para un simple REST API usa

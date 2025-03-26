@@ -1,8 +1,8 @@
 import { Controller, Get, Redirect, Query, Res, Param, HttpStatus, HttpException, } from '@nestjs/common';
-import { TraktvService } from './services/traktv.service';
 import { SearchParamDto } from './dto/create-traktv.dto';
 import { Request, Response } from 'express';
 import { JackettService } from 'src/services/jackett/jackett.api.service';
+import { TraktvService } from 'src/services/traktv/traktv.service';
 
 @Controller('traktv')
 export class TraktvController {
@@ -41,20 +41,6 @@ export class TraktvController {
     return data;
   }
   
-  @Get('metadata')
-  async search(@Res() res: Response) {
-    const trak_data = await <any>this.traktvService.store_search_metadata(true);
-    
-    if (trak_data.status) return res.redirect('/traktv/add-seasons');
-
-    throw new HttpException('Not found.', HttpStatus.BAD_REQUEST);
-  }
-  
-  @Get('add-seasons')
-  async seasons() {
-    return await this.traktvService.addSeasons();
-  }
-  
   @Get('jackett')
   async jackett() {
     const names = [
@@ -67,19 +53,16 @@ export class TraktvController {
       "The 100 2014 S01 S07 720p H265 Zero00",
       "The 100 S07E01 480p x264 ZMNT",
       "The 100 S02 480p x264 ZMNT",
-      'The 100 S03 480p x264 ZMNT',
-      'The 100 S04 720p x265 ZMNT'
+      "The 100 S03 480p x264 ZMNT",
+      "The 100 S04 720p x265 ZMNT"
   ];
   
-  const targetSeason = "07";  // Cambia esto a la temporada que quieres buscar
+  const targetNames = ["s01 s07"];
   
-  // Expresión regular para encontrar solo la temporada especificada sin episodio ni otra temporada en el nombre
-  const seasonPattern = new RegExp(`\\bS0?${targetSeason}\\b(?!E\\d+)(?!\\sS0?\\d+)`, 'i');
+  return this.jackettService.filterByName(names, targetNames)
+  return this.jackettService.filterSeason(names, '01')
   
-  // Filtrar los nombres basados en la temporada seleccionada
-  const filtered = names.filter(name => seasonPattern.test(name));
-  
-  return filtered;
+  // return filtered;
     this.jackettService.setImdb = 'tt2661044';
     const trak_data = await this.jackettService.getRequest();
     

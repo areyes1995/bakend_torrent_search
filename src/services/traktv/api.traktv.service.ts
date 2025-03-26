@@ -1,6 +1,6 @@
-import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import axios from 'axios';
 import { PrismaService } from 'prisma/prisma.service';
+import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 
 @Injectable()
 export class TraktAuthService {
@@ -25,8 +25,8 @@ export class TraktAuthService {
   }
 
   async loadTokensFromDb(): Promise<void> {
-    const storedToken = await this.prisma.traktvAuth_.findUnique({
-      where: { id: 1 },
+    const storedToken = await this.prisma.traktvAuth_.findFirst({
+      orderBy: { id: 'desc' },
     });
 
     if (storedToken) {
@@ -140,6 +140,7 @@ export class TraktApiService {
       const response = await axios.get(url, {
         headers: this.header,
       });
+      
       return response.data;
     } catch (error) {
       throw new HttpException('Error while searching on Trakt', HttpStatus.INTERNAL_SERVER_ERROR);

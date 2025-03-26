@@ -1,6 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from 'prisma/prisma.service';
-import { TraktApiService, TraktAuthService } from '../../../services/traktv/api.traktv.service';
+import { TraktApiService, TraktAuthService } from './api.traktv.service';
 
 // type SearchMetadataWithoutId = Omit<SearchMetadata, 'id'>;
 
@@ -12,16 +12,16 @@ export class TraktvService {
     
   }
 
-  async trakSearch(query: { [key: string]: any }, type: string) {        
+  async trakSearch(query: { [key: string]: any }, type: string) {
     const searchQuery = new URLSearchParams(query).toString();
         
     if (!query) throw new HttpException('Debes proporcionar un término de búsqueda.', HttpStatus.BAD_REQUEST);
     if (!type) throw new HttpException('Debes especificar un tipo (movie, show, episode, person, list, all).', HttpStatus.BAD_REQUEST);
 
-    try {      
+    try {
       return await this.apiService.search(searchQuery, type);
-    } catch (error) {    
-      throw new HttpException(error, HttpStatus.INTERNAL_SERVER_ERROR);       
+    } catch (error) {
+      throw new HttpException(error, HttpStatus.INTERNAL_SERVER_ERROR);
     }
   }
 
@@ -48,28 +48,31 @@ export class TraktvService {
   }
 
   async store_search_metadata(store?: boolean) { //adding trak data to SearchMetadata to database
-    try {
+    try {      
         const all_series = await this.prisma.searchesLog.findMany({
           select: { 'id': true, 'title': true, 'searchCount': true},
           where: { 'addedToInfoAt': null, },
         });
 
         if (store) {
-            let query_ = { page: 1, limit: 80, extended: 'full', };
-            for (let shows in all_series) {
-              query_['query'] = all_series[shows].title;
-              const traktv = await <any>this.trakSearch(query_, 'show');
-              
-              this.storeTrakInfo(traktv, Number(all_series[shows].id));
+          let n = 0;  
+          let query_ = { page: 1, limit: 80, extended: 'full', };
+          for (let shows in all_series) {
+            query_['query'] = all_series[shows].title;
+            const traktv = await <any>this.trakSearch(query_, 'show');
+        
+            this.storeTrakInfo(traktv, Number(all_series[shows].id));
 
-              // console.log(all_series[shows].title+"\n");
-              
-              if (Number(shows) == 1) { //eliminar
-                break;
-              }
+            // console.log(all_series[shows].title+"\n");
+            
+            if (Number(shows) == 1) { //eliminar
+              break;
             }
 
-            return { message: 'Todo ha sido enviado', status: true, };
+            n++;
+          }
+
+          return { message: 'Search Metadata added - total: '+n, status: true, };
         }
         
         return all_series;
