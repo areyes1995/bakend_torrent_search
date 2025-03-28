@@ -69,6 +69,7 @@ model SearchMetadata {
   info                Json?
   description         String? @db.LongText
   magnetCheckedAt     DateTime?
+  magnetLogAddedAt    DateTime?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime?
   deletedAt           DateTime?
@@ -118,12 +119,12 @@ model SearchTitles {
 }
 
 model MagnetsLog {
-  id             Int      @id @default(autoincrement())
+  id             Int        @id @default(autoincrement())
   searchInfo_id  Int?
-  name           String   @db.VarChar(255)
-  magnetLink     String   @db.VarChar(255)
-  lastChecked    DateTime @default(now())
-  createdAt      DateTime  @default(now())
+  name           String     @db.VarChar(255)
+  magnetLink     String?    @db.VarChar(255)
+  lastChecked    DateTime   @default(now())
+  createdAt      DateTime   @default(now())
   updatedAt      DateTime?
   deletedAt      DateTime?
 

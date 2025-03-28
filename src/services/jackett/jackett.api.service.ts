@@ -1,20 +1,24 @@
   // http-request.service.ts
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import axios from 'axios';
+import { JackettModel } from './jackett.model'
+import { PrismaService } from 'prisma/prisma.service';
 
 @Injectable()
 export class JackettService {
   public _url = `${process.env.JACKETT_HOST}/api/v2.0/indexers/all/results`;
+  public imdb = null;
 
-  constructor() {}
+  constructor(private prisma: PrismaService) {}
 
   get url() {
     return this._url;
   }
 
   set setImdb(imdb: string) {
+    if (this.imdb === imdb) return;
+
     this._url = this._url = this._url+`?imdbid=${imdb}&apikey=${process.env.JACKETT_TOKEN}`;
-    console.log(this._url);
   }
 
   handleError(data: any) {
@@ -25,15 +29,13 @@ export class JackettService {
     return data;
   }
 
-  async getRequest(): Promise<any> {
+  async getRequest(): Promise<JackettModel> {
     const findAll = await axios.get<any>(this._url).then((res) => {
       return this.handleError(res.data);
     }).catch((error: any) => {
       throw new HttpException('Issue while getting data from the selected video list.', HttpStatus.INTERNAL_SERVER_ERROR);
     });
 
-    // console.log(this._url);
-    
     return findAll;
   }
 
@@ -57,7 +59,31 @@ export class JackettService {
     );
   }
 
-  
+  async addingMagnetLogs() {
+    const metadata = await this.prisma.searchMetadata.findMany({ where: { magnetLogAddedAt: null } });
+
+    console.log(metadata);
+    
+    // metadata.forEach(element => {
+      
+    // });
+    // this.setImdb = 'tt2661044';
+    // const jacktett = await this.getRequest();
+
+    // let torrent = null;
+    // for (let item in jacktett.Results) {
+    //   this.prisma.magnetsLog.create({
+    //     data: {
+    //       name: 'asd',
+    //       magnetLink: ''
+    //     }
+    //   })
+      
+      // torrent = jacktett.Results[item];
+
+    //   break;
+    // }
+  }
 }
 
 // http://localhost:9117/api/v2.0/indexers/all/results?imdbid=tt2661044&apikey=eaytotl3kin4iyhf7aostrnhms0ait6v

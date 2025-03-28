@@ -43,30 +43,31 @@ export class TraktvController {
   
   @Get('jackett')
   async jackett() {
-    const names = [
-      "The 100 S01E03 720p WEB x265 MiNX TGx",
-      "The 100 S01E03 WEB x264 TORRENTGALAXY",
-      "The 100 2014 S01 S07 720p H265 Zero00",
-      "The 100 S07E02 XviD AFG TGx",
-      "The 100 S01 480p x264 ZMNT",
-      "The 100 S01 XviD ZMNT",
-      "The 100 2014 S01 S07 720p H265 Zero00",
-      "The 100 S07E01 480p x264 ZMNT",
-      "The 100 S02 480p x264 ZMNT",
-      "The 100 S03 480p x264 ZMNT",
-      "The 100 S04 720p x265 ZMNT"
-  ];
+    this.jackettService.addingMagnetLogs();
+    
+  //   const names = [
+  //     "The 100 S01E03 720p WEB x265 MiNX TGx",
+  //     "The 100 S01E03 WEB x264 TORRENTGALAXY",
+  //     "The 100 2014 S01 S07 720p H265 Zero00",
+  //     "The 100 S07E02 XviD AFG TGx",
+  //     "The 100 S01 480p x264 ZMNT",
+  //     "The 100 S01 XviD ZMNT",
+  //     "The 100 2014 S01 S07 720p H265 Zero00",
+  //     "The 100 S07E01 480p x264 ZMNT",
+  //     "The 100 S02 480p x264 ZMNT",
+  //     "The 100 S03 480p x264 ZMNT",
+  //     "The 100 S04 720p x265 ZMNT"
+  // ];
   
-  const targetNames = ["s01 s07"];
+  // const targetNames = ["s01 s07"];
   
-  return this.jackettService.filterByName(names, targetNames)
-  return this.jackettService.filterSeason(names, '01')
+  // return this.jackettService.filterByName(names, targetNames)
+  // return this.jackettService.filterSeason(names, '01')
   
   // return filtered;
-    this.jackettService.setImdb = 'tt2661044';
-    const trak_data = await this.jackettService.getRequest();
     
-    return trak_data;
+    
+    // return trak_data;
   }
   
 }

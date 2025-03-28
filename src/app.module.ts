@@ -8,6 +8,7 @@ import { TasksModule } from './controllers/tasks/tasks.module';
 import { TraktvService } from './services/traktv/traktv.service';
 import { TraktvModule } from './controllers/traktv/traktv.module';
 import { TraktApiService, TraktAuthService } from './services/traktv/api.traktv.service';
+import { JackettService } from './services/jackett/jackett.api.service';
 
 @Module({
   imports: [ 
@@ -24,6 +25,7 @@ import { TraktApiService, TraktAuthService } from './services/traktv/api.traktv.
     TraktAuthService,
     TraktApiService,
     PrismaService,
+    JackettService,
   ],
   exports: [
     LoggerService,
