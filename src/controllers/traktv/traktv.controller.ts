@@ -3,10 +3,11 @@ import { SearchParamDto } from './dto/create-traktv.dto';
 import { Request, Response } from 'express';
 import { JackettService } from 'src/services/jackett/jackett.api.service';
 import { TraktvService } from 'src/services/traktv/traktv.service';
+import { PuppeteerService } from 'src/services/curl/puppeteer.service';
 
 @Controller('traktv')
 export class TraktvController {
-  constructor(private readonly traktvService: TraktvService, private jackettService: JackettService,) {}
+  constructor(private readonly traktvService: TraktvService, private jackettService: JackettService, private puppeteerService: PuppeteerService) {}
 
   @Get('login')
   @Redirect()
@@ -41,6 +42,12 @@ export class TraktvController {
     return data;
   }
   
+  @Get('curl')
+  async callCurl() {
+    return await this.puppeteerService.getMagnetLink('https://therarbg.to/post-detail/6adba9/the-100-2014-s01-s07-720p-h265-zero00/');
+  }
+  
+
   @Get('jackett')
   async jackett() {
     this.jackettService.addingMagnetLogs();

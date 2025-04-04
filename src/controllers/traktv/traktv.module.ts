@@ -4,6 +4,7 @@ import { TraktApiService, TraktAuthService } from '../../services/traktv/api.tra
 import { PrismaService } from 'prisma/prisma.service';
 import { JackettService } from 'src/services/jackett/jackett.api.service';
 import { TraktvService } from 'src/services/traktv/traktv.service';
+import { PuppeteerService } from 'src/services/curl/puppeteer.service';
 
 @Module({
   controllers: [TraktvController],
@@ -13,6 +14,7 @@ import { TraktvService } from 'src/services/traktv/traktv.service';
     TraktApiService,
     PrismaService,
     JackettService,
+    PuppeteerService,
   ],
 })
 export class TraktvModule {}
