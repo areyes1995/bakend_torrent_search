@@ -60,25 +60,39 @@ model SearchesLog {
 }
 
 model SearchMetadata {
-  id                  Int     @id @default(autoincrement())
-  search_metrics_id   Int?
+  id                    Int     @id @default(autoincrement())
+  search_metrics_id     Int?
   network_platform_id   Int?
-  name                String
-  type                String
-  imdb                String?
-  info                Json?
-  description         String? @db.LongText
-  magnetCheckedAt     DateTime?
-  magnetLogAddedAt    DateTime?
-  createdAt           DateTime  @default(now())
+  name                  String
+  type                  String
+  imdb                  String?
+  info                  Json?
+  description           String? @db.LongText
+  jackettCheckedAt       DateTime?
+  magnetLogAddedAt      DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime?
+  deletedAt             DateTime?
+
+  metrics           SearchMetrics? @relation(fields: [search_metrics_id], references: [id])
+  platforms         Platforms? @relation(fields: [network_platform_id], references: [id])
+  genres            Genre[]  @relation("SearchGenres")
+  searchTitles      SearchTitles[]
+  magnetsLog        MagnetsLog[]
+  jackettMetadata   JackettMetadata[]
+}
+
+model JackettMetadata {
+  id                  Int        @id @default(autoincrement())
+  search_metadata_id  Int?
+  name                String?    @db.VarChar(255)
+  metadata            Json?
+  lastChecked         DateTime   @default(now())
+  createdAt           DateTime   @default(now())
   updatedAt           DateTime?
   deletedAt           DateTime?
 
-  metrics       SearchMetrics? @relation(fields: [search_metrics_id], references: [id])
-  platforms     Platforms? @relation(fields: [network_platform_id], references: [id])
-  genres        Genre[]  @relation("SearchGenres")
-  searchTitles  SearchTitles[]
-  magnetsLog    MagnetsLog[]
+  searchMetadata    SearchMetadata? @relation(fields: [search_metadata_id], references: [id])
 }
 
 model Platforms {
@@ -123,6 +137,7 @@ model MagnetsLog {
   searchInfo_id  Int?
   name           String     @db.VarChar(255)
   magnetLink     String?    @db.VarChar(255)
+  metadata       Json?
   lastChecked    DateTime   @default(now())
   createdAt      DateTime   @default(now())
   updatedAt      DateTime?

@@ -42,15 +42,21 @@ export class TraktvController {
     return data;
   }
   
+  @Get('add-metadata')
+  async addMetadata() {
+    return await <any>this.traktvService.store_search_metadata(true);
+  }
+  
   @Get('curl')
   async callCurl() {
     return await this.puppeteerService.getMagnetLink('https://therarbg.to/post-detail/6adba9/the-100-2014-s01-s07-720p-h265-zero00/');
   }
-  
 
   @Get('jackett')
   async jackett() {
-    this.jackettService.addingMagnetLogs();
+    const jackett = await <any>this.jackettService.addingMagnetLogs();
+
+    return jackett;
     
   //   const names = [
   //     "The 100 S01E03 720p WEB x265 MiNX TGx",

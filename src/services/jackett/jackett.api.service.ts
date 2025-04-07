@@ -60,29 +60,53 @@ export class JackettService {
   }
 
   async addingMagnetLogs() {
-    const metadata = await this.prisma.searchMetadata.findMany({ where: { magnetLogAddedAt: null } });
+    const searchMetadata = await this.prisma.searchMetadata.findMany({
+      select: { id: true, name: true, type: true, imdb: true },
+      where: {
+        jackettCheckedAt: null,
+        NOT: { imdb: null },
+      },
+    });    
+  
+    let jackett_result: any = [];
+  
+    for (let item of searchMetadata) {
+      if (item.imdb !== null) {
+        const check_jackett_metadata = await this.prisma.jackettMetadata.findFirst({ where: { search_metadata_id: item.id } }).catch((err) => {
+          throw new HttpException('Error while getting Jackett Data', HttpStatus.INTERNAL_SERVER_ERROR);
+        });
+        
+        if (!check_jackett_metadata) {
+          this.setImdb = item.imdb;
+          const jackettResponse = <any>await this.getRequest();
+          const jackett_results = jackettResponse.Results;
+          
+          this.prisma.jackettMetadata.create({
+            data: {
+              name: item.name,
+              metadata: jackettResponse,
+              searchMetadata: {
+                connect: {
+                  id: item.id
+                }
+              },
+            }
+          });
 
-    console.log(metadata);
-    
-    // metadata.forEach(element => {
-      
-    // });
-    // this.setImdb = 'tt2661044';
-    // const jacktett = await this.getRequest();
+          // if (Array.isArray(results)) {
+          //   jackett_result = results.map(r => {return {titles: r.Title, metadata: results} });
+          // }
+        }
+      }
+  
+      break; // si solo quieres hacer esto con el primer `imdb`
+    }
+  
+    return jackett_result;
+  }
 
-    // let torrent = null;
-    // for (let item in jacktett.Results) {
-    //   this.prisma.magnetsLog.create({
-    //     data: {
-    //       name: 'asd',
-    //       magnetLink: ''
-    //     }
-    //   })
-      
-      // torrent = jacktett.Results[item];
+  advanceSeeker() {
 
-    //   break;
-    // }
   }
 }
 
