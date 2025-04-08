@@ -54,7 +54,7 @@ export class TraktvController {
 
   @Get('jackett')
   async jackett() {
-    const jackett = await <any>this.jackettService.addingMagnetLogs();
+    const jackett = await <any>this.jackettService.addingJackettLogs();
 
     return jackett;
     

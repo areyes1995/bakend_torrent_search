@@ -6,8 +6,8 @@ import { PrismaService } from 'prisma/prisma.service';
 
 @Injectable()
 export class JackettService {
-  public _url = `${process.env.JACKETT_HOST}/api/v2.0/indexers/all/results`;
-  public imdb = null;
+  public _url = `${process.env.JACKETT_HOST}/api/v2.0/indexers/all/results?apikey=${process.env.JACKETT_TOKEN}`;
+  public imdb: string | null =  null;
 
   constructor(private prisma: PrismaService) {}
 
@@ -15,10 +15,10 @@ export class JackettService {
     return this._url;
   }
 
-  set setImdb(imdb: string) {
+  set setImdb(imdb: string | null) {
     if (this.imdb === imdb) return;
 
-    this._url = this._url = this._url+`?imdbid=${imdb}&apikey=${process.env.JACKETT_TOKEN}`;
+    this.imdb = `&imdbid=${imdb}`;
   }
 
   handleError(data: any) {
@@ -30,9 +30,9 @@ export class JackettService {
   }
 
   async getRequest(): Promise<JackettModel> {
-    const findAll = await axios.get<any>(this._url).then((res) => {
+    const findAll = await axios.get<any>(this._url+this.imdb).then((res) => {
       return this.handleError(res.data);
-    }).catch((error: any) => {
+    }).catch((error: any) => {      
       throw new HttpException('Issue while getting data from the selected video list.', HttpStatus.INTERNAL_SERVER_ERROR);
     });
 
@@ -59,50 +59,59 @@ export class JackettService {
     );
   }
 
-  async addingMagnetLogs() {
-    const searchMetadata = await this.prisma.searchMetadata.findMany({
+  async addingJackettLogs() {
+    const search_metadata = await this.prisma.searchMetadata.findMany({
       select: { id: true, name: true, type: true, imdb: true },
       where: {
         jackettCheckedAt: null,
         NOT: { imdb: null },
       },
-    });    
+    });
   
-    let jackett_result: any = [];
-  
-    for (let item of searchMetadata) {
-      if (item.imdb !== null) {
-        const check_jackett_metadata = await this.prisma.jackettMetadata.findFirst({ where: { search_metadata_id: item.id } }).catch((err) => {
-          throw new HttpException('Error while getting Jackett Data', HttpStatus.INTERNAL_SERVER_ERROR);
+    let jackett_results: any[] = [];
+
+    for (let item of search_metadata) {
+      try {
+        
+        const check_jackett_metadata = await this.prisma.jackettMetadata.findFirst({
+          where: { search_metadata_id: item.id },
         });
         
-        if (!check_jackett_metadata) {
-          this.setImdb = item.imdb;
-          const jackettResponse = <any>await this.getRequest();
-          const jackett_results = jackettResponse.Results;
+        if (check_jackett_metadata) continue;
+        
+        this.setImdb = item.imdb;
+        const jackettResponse = <any>await this.getRequest();
           
+        await this.prisma.$transaction([
           this.prisma.jackettMetadata.create({
             data: {
               name: item.name,
               metadata: jackettResponse,
-              searchMetadata: {
-                connect: {
-                  id: item.id
-                }
-              },
-            }
-          });
+              search_metadata_id: item.id,
+            },
+          }),
+          this.prisma.searchMetadata.update({
+            where: { id: item.id },
+            data: { jackettCheckedAt: new Date() },
+          }),
+        ]);
 
+        jackett_results.push({
+          title: item.name,
+          metadata: jackettResponse.Results,
+        });
           // if (Array.isArray(results)) {
           //   jackett_result = results.map(r => {return {titles: r.Title, metadata: results} });
-          // }
-        }
+          // 
       }
-  
-      break; // si solo quieres hacer esto con el primer `imdb`
+      catch(error) {
+        throw new HttpException('Error while processing Jackett data', HttpStatus.INTERNAL_SERVER_ERROR,);
+      }
+
+      break;
     }
   
-    return jackett_result;
+    return jackett_results;
   }
 
   advanceSeeker() {
