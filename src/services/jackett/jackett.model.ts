@@ -1,5 +1,3 @@
-import { IsJSON, IsString, MinLength } from "class-validator";
-
 export interface JackettModel{
     Results: Result
 }

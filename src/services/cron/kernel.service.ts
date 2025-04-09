@@ -15,7 +15,7 @@ export class KernelService {
   ) {}
 
   @Cron(CronExpression.EVERY_HOUR)
-  async addSeasons() {
+  async add_seasons() {
     await this.traktvService.addSeasons().then((seasons) => {
       this.logger.log(JSON.stringify(seasons));
     }).catch((error) => {
@@ -24,7 +24,7 @@ export class KernelService {
   }
   
   @Cron(CronExpression.EVERY_30_MINUTES)
-  async addMetadata() {
+  async add_metadata() {
     await <any>this.traktvService.store_search_metadata(true).then((data) => {
       this.logger.log(JSON.stringify(data));
     }).catch((error) => {
@@ -34,12 +34,15 @@ export class KernelService {
   
   
   @Cron(CronExpression.EVERY_30_MINUTES)
-  async magnetGetter() {
-    // this.jackettService.setImdb = 'tt2661044';
-    // const trak_data = await this.jackettService.getRequest();
-
-    // this.jackettService.setImdb = 'tt2661044';
-    // const trak_data = await this.jackettService.getRequest();
+  async add_jackett_metadata() {
+    // this.jackettService.addingJackettLogs();
+       // jackett_results.push({
+            //   title: item.name,
+            //   metadata: jackettResponse.Results,
+            // });
+              // if (Array.isArray(results)) {
+              //   jackett_result = results.map(r => {return {titles: r.Title, metadata: results} });
+              //
   }
 
   runManually() {

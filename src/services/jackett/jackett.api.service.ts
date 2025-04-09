@@ -3,6 +3,7 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import axios from 'axios';
 import { JackettModel } from './jackett.model'
 import { PrismaService } from 'prisma/prisma.service';
+import { sleep } from 'src/utils/default.utils';
 
 @Injectable()
 export class JackettService {
@@ -70,6 +71,8 @@ export class JackettService {
   
     let jackett_results: any[] = [];
 
+    let n = 0;
+    let empty_n = 0;
     for (let item of search_metadata) {
       try {
         
@@ -82,36 +85,34 @@ export class JackettService {
         this.setImdb = item.imdb;
         const jackettResponse = <any>await this.getRequest();
           
-        await this.prisma.$transaction([
-          this.prisma.jackettMetadata.create({
-            data: {
-              name: item.name,
-              metadata: jackettResponse,
-              search_metadata_id: item.id,
-            },
-          }),
-          this.prisma.searchMetadata.update({
-            where: { id: item.id },
-            data: { jackettCheckedAt: new Date() },
-          }),
-        ]);
+        if (jackettResponse.Results.length > 0) {
+          await this.prisma.$transaction([
+            this.prisma.jackettMetadata.create({
+              data: {
+                name: item.name,
+                metadata: jackettResponse,
+                search_metadata_id: item.id,
+              },
+            }),
+            this.prisma.searchMetadata.update({
+              where: { id: item.id },
+              data: { jackettCheckedAt: new Date() },
+            }),
+          ]);
 
-        jackett_results.push({
-          title: item.name,
-          metadata: jackettResponse.Results,
-        });
-          // if (Array.isArray(results)) {
-          //   jackett_result = results.map(r => {return {titles: r.Title, metadata: results} });
-          // 
+          n++;
+        }
+        
+        empty_n++;
       }
       catch(error) {
-        throw new HttpException('Error while processing Jackett data', HttpStatus.INTERNAL_SERVER_ERROR,);
+        throw new HttpException(`Error while processing Jackett data, total: ${n}`, HttpStatus.INTERNAL_SERVER_ERROR,);
       }
 
-      break;
+      await sleep(2000);
     }
   
-    return jackett_results;
+    return { message: 'Jackett metadata added for items from searchMetadata', total: n, };
   }
 
   advanceSeeker() {

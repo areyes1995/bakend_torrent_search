@@ -54,7 +54,9 @@ export class TraktvController {
 
   @Get('jackett')
   async jackett() {
-    const jackett = await <any>this.jackettService.addingJackettLogs();
+    this.jackettService.setImdb = 'tt2661044';
+    const jackett = await <any>this.jackettService.getRequest();
+    // const jackett = await <any>this.jackettService.addingJackettLogs();
 
     return jackett;
     
