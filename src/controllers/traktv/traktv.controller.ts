@@ -49,14 +49,14 @@ export class TraktvController {
   
   @Get('curl')
   async callCurl() {
-    return await this.puppeteerService.getMagnetLink('https://therarbg.to/post-detail/6adba9/the-100-2014-s01-s07-720p-h265-zero00/');
+    return await this.puppeteerService.getMagnetLink('https://therarbg.to/post-detail/7c5637/the-100-s07e12-720p-web-h264-align-eztv/');
   }
 
   @Get('jackett')
   async jackett() {
-    this.jackettService.setImdb = 'tt2661044';
-    const jackett = await <any>this.jackettService.getRequest();
-    // const jackett = await <any>this.jackettService.addingJackettLogs();
+    // this.jackettService.setImdb = 'tt2661044';
+    // const jackett = await <any>this.jackettService.getRequest();
+    const jackett = await <any>this.jackettService.addingJackettLogs();
 
     return jackett;
     
