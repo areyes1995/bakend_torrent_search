@@ -1,0 +1,21 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "type": "node",
+        "request": "launch",
+        "name": "Debug NestJS in WSL",
+        "runtimeExecutable": "/home/areyes/.nvm/versions/node/v22.13.1/bin/node",
+        "args": [
+          "${workspaceFolder}/node_modules/@nestjs/cli/bin/nest.js",
+          "start",
+          "--watch",
+          "--debug"
+        ],
+        "console": "integratedTerminal",
+        "internalConsoleOptions": "neverOpen",
+        "outputCapture": "std"
+      }
+    ]
+  }
+  

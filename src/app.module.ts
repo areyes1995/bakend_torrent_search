@@ -9,6 +9,7 @@ import { TraktvService } from './services/traktv/traktv.service';
 import { TraktvModule } from './controllers/traktv/traktv.module';
 import { TraktApiService, TraktAuthService } from './services/traktv/api.traktv.service';
 import { JackettService } from './services/jackett/jackett.api.service';
+import { PuppeteerService } from './services/curl/puppeteer.service';
 
 @Module({
   imports: [ 
@@ -25,6 +26,7 @@ import { JackettService } from './services/jackett/jackett.api.service';
     TraktAuthService,
     TraktApiService,
     PrismaService,
+    PuppeteerService,
     JackettService,
   ],
   exports: [

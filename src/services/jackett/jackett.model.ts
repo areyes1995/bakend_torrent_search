@@ -1,5 +1,5 @@
 export interface JackettModel{
-    Results: Result
+    Results: [Result]
 }
 
 export interface Result {

@@ -4,13 +4,14 @@ import axios from 'axios';
 import { JackettModel } from './jackett.model'
 import { PrismaService } from 'prisma/prisma.service';
 import { sleep } from 'src/utils/default.utils';
+import { PuppeteerService } from 'src/services/curl/puppeteer.service';
 
 @Injectable()
 export class JackettService {
   public _url = `${process.env.JACKETT_HOST}/api/v2.0/indexers/all/results?apikey=${process.env.JACKETT_TOKEN}`;
   public imdb: string | null =  null;
 
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private puppeteerService: PuppeteerService) {}
 
   get url() {
     return this._url;
@@ -116,8 +117,38 @@ export class JackettService {
   }
 
   advanceSeeker() {
-
+    
   }
+  
+  async findMagnetLink() {
+    const jackett_metadata = await this.prisma.jackettMetadata.findMany({ where: 
+      { lastChecked: null, },
+    });
+
+    let magnets_added_n = 0;
+    const from = ['TheRARBG'];
+    for(let item of  jackett_metadata) {
+      if (typeof item.metadata == 'object') {
+        const metadata  = <JackettModel | any>item.metadata;
+
+        try {
+         metadata.Results.forEach(async (j_item: any) => {
+            if (from.includes(j_item.Tracker)) {
+              const magnet_link = await this.puppeteerService.getMagnetLink(j_item.Details); //details es el domain url
+
+              const lol = '';
+            }
+          });
+        }catch(error) {
+          throw new HttpException(
+            `Error while adding Magnets logs, total: ${magnets_added_n}`,
+            HttpStatus.INTERNAL_SERVER_ERROR,
+          );
+        }
+      }
+    } 
+  }
+  
 }
 
 // http://localhost:9117/api/v2.0/indexers/all/results?imdbid=tt2661044&apikey=eaytotl3kin4iyhf7aostrnhms0ait6v

@@ -49,7 +49,8 @@ export class TraktvController {
   
   @Get('curl')
   async callCurl() {
-    return await this.puppeteerService.getMagnetLink('https://therarbg.to/post-detail/7c5637/the-100-s07e12-720p-web-h264-align-eztv/');
+    await this.jackettService.findMagnetLink();
+    // return await this.puppeteerService.getMagnetLink('https://therarbg.to/post-detail/7c5637/the-100-s07e12-720p-web-h264-align-eztv/');
   }
 
   @Get('jackett')
