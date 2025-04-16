@@ -82,6 +82,20 @@ model SearchMetadata {
   jackettMetadata   JackettMetadata[]
 }
 
+model MagnetsLog {
+  id             Int        @id @default(autoincrement())
+  searchInfo_id  Int?
+  name           String     @db.VarChar(255)
+  magnetLink     String?    @db.VarChar(255)
+  metadata       Json?
+  lastChecked    DateTime   @default(now())
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime?
+  deletedAt      DateTime?
+
+  searchMetadata SearchMetadata?   @relation(fields: [searchInfo_id], references: [id])
+}
+
 model JackettMetadata {
   id                  Int        @id @default(autoincrement())
   search_metadata_id  Int?
@@ -132,19 +146,7 @@ model SearchTitles {
   genre        Genre?      @relation(fields: [genreId], references: [id])
 }
 
-model MagnetsLog {
-  id             Int        @id @default(autoincrement())
-  searchInfo_id  Int?
-  name           String     @db.VarChar(255)
-  magnetLink     String?    @db.VarChar(255)
-  metadata       Json?
-  lastChecked    DateTime   @default(now())
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime?
-  deletedAt      DateTime?
 
-  searchInfoId SearchMetadata?   @relation(fields: [searchInfo_id], references: [id])
-}
 
 model MagnetTest {
   id             Int      @id @default(autoincrement())

@@ -63,6 +63,7 @@ export class JackettService {
 
   async addingJackettLogs() {
     const search_metadata = await this.prisma.searchMetadata.findMany({
+      take: 10,
       select: { id: true, name: true, type: true, imdb: true },
       where: {
         jackettCheckedAt: null,
@@ -70,22 +71,24 @@ export class JackettService {
       },
     });
   
-    let jackett_results: any[] = [];
+    // let jackett_results: any[] = [];
 
     let n = 0;
     let empty_n = 0;
     for (let item of search_metadata) {
+              
+      const check_jackett_metadata = await this.prisma.jackettMetadata.findFirst({
+        where: { search_metadata_id: item.id },
+      }).catch((error) => {
+        throw new HttpException('Issue while getting jackettMetadata item', HttpStatus.INTERNAL_SERVER_ERROR,);
+      });
+      
+      if (check_jackett_metadata) continue;
+      
+      this.setImdb = item.imdb;
+      const jackettResponse = <any>await this.getRequest();
+      
       try {
-        
-        const check_jackett_metadata = await this.prisma.jackettMetadata.findFirst({
-          where: { search_metadata_id: item.id },
-        });
-        
-        if (check_jackett_metadata) continue;
-        
-        this.setImdb = item.imdb;
-        const jackettResponse = <any>await this.getRequest();
-          
         if (jackettResponse.Results.length > 0) {
           await this.prisma.$transaction([
             this.prisma.jackettMetadata.create({
@@ -121,34 +124,77 @@ export class JackettService {
   }
   
   async findMagnetLink() {
-    const jackett_metadata = await this.prisma.jackettMetadata.findMany({ where: 
-      { lastChecked: null, },
+    const jackett_metadata = await this.prisma.jackettMetadata.findMany({
+      take: 10,
+      where: { lastChecked: null },
+      select: {
+        id: true,
+        metadata: true,
+      }
     });
-
+  
     let magnets_added_n = 0;
     const from = ['TheRARBG'];
-    for(let item of  jackett_metadata) {
-      if (typeof item.metadata == 'object') {
-        const metadata  = <JackettModel | any>item.metadata;
+  
+    await this.puppeteerService.initBrowser();
+  
+    const magnets: string[] = [];
+    try {
+      for (let item of jackett_metadata) {
+        if (typeof item.metadata === 'object') {
+          const metadata = <JackettModel | any>item.metadata;
+  
+          for (const j_item of metadata.Results) {
+            if (from.includes(j_item.Tracker)) {  
+              await this.addMagnetToLog(item.id, j_item.Title, j_item);
 
-        try {
-         metadata.Results.forEach(async (j_item: any) => {
-            if (from.includes(j_item.Tracker)) {
-              const magnet_link = await this.puppeteerService.getMagnetLink(j_item.Details); //details es el domain url
-
-              const lol = '';
+              // magnets.push(magnet_link);
+              magnets_added_n++;
+  
+              break;
             }
-          });
-        }catch(error) {
-          throw new HttpException(
-            `Error while adding Magnets logs, total: ${magnets_added_n}`,
-            HttpStatus.INTERNAL_SERVER_ERROR,
-          );
+          }
         }
+  
+        break;
       }
-    } 
+    } catch (error) {
+      throw new HttpException(
+        `Error while getting Magnets from external website, added before error, total: ${magnets_added_n}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    } finally {
+      await this.puppeteerService.closeBrowser();
+
+      return {message: 'Total Magnets got was: '+magnets_added_n, total: magnets_added_n, magnets  };
+    }
+
   }
   
+  async addMagnetToLog(search_metadata_id: number, name: string, jackett_item: any) {
+    const page = await this.puppeteerService.setupPage();
+  
+    let magnet_link = await this.puppeteerService.getMagnetLinkFromPage(
+      page,
+      jackett_item.Details,
+    );
+    
+    if (magnet_link.includes('Error: net::ERR_CONNECTION_REFUSED')) return;
+
+    await sleep(2000);
+    // this.prisma.magnetsLog.create({
+    //   data: {
+    //     name,
+    //     magnetLink,
+    //   }
+    // }).catch((error) => {
+    //   throw new HttpException(
+    //     `Error while adding Magnets logs`,
+    //     HttpStatus.INTERNAL_SERVER_ERROR,
+    //   );
+    // });
+  }
+
 }
 
 // http://localhost:9117/api/v2.0/indexers/all/results?imdbid=tt2661044&apikey=eaytotl3kin4iyhf7aostrnhms0ait6v
