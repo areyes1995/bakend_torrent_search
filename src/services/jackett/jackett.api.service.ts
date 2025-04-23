@@ -181,6 +181,8 @@ export class JackettService {
     
     if (magnet_link.includes('Error: net::ERR_CONNECTION_REFUSED')) return;
 
+    
+
     await sleep(2000);
     // this.prisma.magnetsLog.create({
     //   data: {

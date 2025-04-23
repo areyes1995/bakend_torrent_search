@@ -10,13 +10,16 @@ import { TraktvModule } from './controllers/traktv/traktv.module';
 import { TraktApiService, TraktAuthService } from './services/traktv/api.traktv.service';
 import { JackettService } from './services/jackett/jackett.api.service';
 import { PuppeteerService } from './services/curl/puppeteer.service';
+import { StreamingController } from './controllers/streaming/streaming.controller';
+import { StreamingModule } from './controllers/streaming/streaming.module';
 
 @Module({
   imports: [ 
     ScheduleModule.forRoot(),
+    AuthModule,
     TasksModule,
     TraktvModule,
-    AuthModule,
+    StreamingModule,
   ],
   // controllers: [TasksController],
   providers: [
@@ -31,7 +34,8 @@ import { PuppeteerService } from './services/curl/puppeteer.service';
   ],
   exports: [
     LoggerService,
-  ]
+  ],
+  controllers: []
 })
 export class AppModule {}
 //si quiero crear un recurso completo, yo sea para WEBSOCKET o para un simple REST API usa
