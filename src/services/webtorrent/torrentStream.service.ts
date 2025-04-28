@@ -2,9 +2,11 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import * as torrentStream from 'torrent-stream';
 import { Readable } from 'stream';
 import * as path from 'path';
+import ffmpeg from 'fluent-ffmpeg';
+import ffmpegPath from 'ffmpeg-static';
 
 @Injectable()
-export class TorrentService implements OnModuleInit {
+export class TorrentStreamService implements OnModuleInit {
   private magnetURI: string = '';
   private engine: any;
   private readonly options = {
