@@ -3,7 +3,7 @@ import { Request, Response } from 'express';
 import { Transform } from 'stream';
 
 @Injectable()
-export class TorrentService {
+export class TorrentServiceReader {
   torrent: any; // <-- tu motor de torrent
 
   async streamFile(req: Request, res: Response) {
