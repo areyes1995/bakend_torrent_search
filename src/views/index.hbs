@@ -31,12 +31,12 @@
     </div>
     
     {{!-- <h2>Reproducción de Video</h2> --}}
-    {{!-- <video id="videoPlayer" controls playsinline>
+    <video id="videoPlayer" controls playsinline>
         <source id="videoSource" src="" type="video/mp4">
         Tu navegador no soporta la reproducción de video.
-    </video> --}}
+    </video>
 
-    {{!-- <audio id="streamRequester" controls style="display:none;"></audio> --}}
+    <audio id="streamRequester" controls style="display:none;"></audio>
     
     <script src="https://cdn.plyr.io/3.7.8/plyr.js"></script>
     <script>
@@ -50,7 +50,7 @@
         let needAudioCodec = false;
 
         async function loadFiles() {
-            const response = await fetch(base_uri+'/torrent');
+            const response = await fetch(base_uri+'/load-files');
             
             const files = await response.json();
             const fileListElement = document.getElementById('fileList');
@@ -61,24 +61,22 @@
 
                 listItem.addEventListener('click', async () => {
                     const videoSource = document.getElementById('videoSource');
-                    videoSource.src = base_uri+`/torrent/${encodeURIComponent(filename)}`;
+                    videoSource.src = base_uri+`/reader/${encodeURIComponent(filename)}`;
                     document.getElementById('videoPlayer').load();
 
-                    const verifyResponse = await fetch(base_uri+`/torrent/${encodeURIComponent(filename)}?verify=true`);
-                    if (verifyResponse.ok) {
-                        await checkAudioCodec(filename);
-                        addAudioCodec(filename);
-                        playVideo();
-                    } else {
-                        alert('Error en la verificación del video');
-                    }
+                    player.play();
+                    //await checkAudioCodec(filename);
+                    //addAudioCodec(filename);
+                    //playVideo();
                 });
 
                 fileListElement.appendChild(listItem);
             });
         }
 
-        
+        // Sincronización del audio con el video al cambiar el rango
+    
+
         loadFiles();
     </script>
 </body>

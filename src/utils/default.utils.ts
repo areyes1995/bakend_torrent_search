@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+
 export function formatDate(date: Date) {
     return new Date(date).toLocaleDateString('es-ES', {
       weekday: 'long',
@@ -24,4 +26,14 @@ export function getTime() {
   
 export async function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+export async function fileExists(filePath: string) {
+  try {
+    await fs.promises.access(filePath, fs.constants.F_OK);
+    
+    return true;
+  } catch (error) {
+    return false;
+  }
 }
