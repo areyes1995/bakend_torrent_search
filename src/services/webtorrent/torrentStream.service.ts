@@ -8,7 +8,7 @@ import ffmpegPath from 'ffmpeg-static';
 @Injectable()
 export class TorrentStreamService implements OnModuleInit {
   private magnetURI: string = '';
-  private engine: any;
+  public engine: any;
   private readonly options = {
     path: path.resolve(__dirname, '..', '..', 'storage/videos'),
     verify: true,

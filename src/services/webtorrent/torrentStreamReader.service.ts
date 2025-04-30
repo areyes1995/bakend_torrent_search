@@ -1,18 +1,32 @@
-import { Injectable, StreamableFile } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, StreamableFile } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { Transform } from 'stream';
 
 @Injectable()
 export class TorrentServiceReader {
-  torrent: any; // <-- tu motor de torrent
+  torrent: any = null; // <-- tu motor de torrent
 
-  async streamFile(req: Request, res: Response) {
+  async storeCurrentTorrent(torrentEngine: TorrentStream.TorrentEngine | null = null){
+    if (torrentEngine === null) {
+      throw new HttpException('Must send the engine config for hashing the stream', HttpStatus.BAD_REQUEST);
+    }
+
+    this.torrent = torrentEngine;
+  }
+ 
+  async streamFile(req: Request, res: Response, torrentEngine?: TorrentStream.TorrentEngine | null) {
+    this.torrent = torrentEngine;
+
+    if (this.torrent === undefined || this.torrent === null) {
+      throw new HttpException('Must has the correct Stream Engine running in order to continue with the streaming', HttpStatus.BAD_REQUEST);
+    }
+
     const verify = req.query.verify === 'true';
-    const fileName = decodeURIComponent(req.params.filename);
+    const fileName = decodeURIComponent(String(req.query.filename));
     const fileIndex = this.torrent.files.findIndex((f: any) => f.name === fileName);
 
     if (fileIndex === -1) {
-      return res.status(404).send('Archivo no encontrado');
+      throw new HttpException('Engine streaming: file not found', HttpStatus.NOT_FOUND);
     }
 
     this.torrent.files.forEach((f) => f.deselect());
@@ -26,7 +40,7 @@ export class TorrentServiceReader {
 
     const range = req.headers.range;
     if (!range) {
-      return res.status(416).send('Requiere rango en la solicitud');
+      throw new HttpException('Engine streaming: range required for streaming', HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE);
     }
 
     const fileSize = fileTorrent.length;
@@ -61,7 +75,7 @@ export class TorrentServiceReader {
 
     stream.on('error', (err) => {
       console.error('Error en el streaming:', err);
-      res.status(500).send('Error en la transmisión');
+      throw new HttpException('Engine streaming: stream transmition error', HttpStatus.INTERNAL_SERVER_ERROR);
     });
 
     stream.on('end', () => {

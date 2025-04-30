@@ -1,11 +1,12 @@
-import { Controller, Get, Query, Render } from '@nestjs/common';
+import { Controller, Get, Param, Query, Render, Req, Res } from '@nestjs/common';
+import { Request, Response } from 'express';
 import { TorrentStreamService } from 'src/services/webtorrent/torrentStream.service';
 import { TorrentServiceReader } from 'src/services/webtorrent/torrentStreamReader.service';
 
 
 @Controller('streaming')
 export class StreamingController {
-  constructor(private readonly torrentService: TorrentStreamService, private torrentReader: TorrentServiceReader) {}
+  constructor(private readonly torrentService: TorrentStreamService, private torrentServiceReader: TorrentServiceReader) {}
 
   @Get()
   @Render('index')
@@ -24,8 +25,18 @@ export class StreamingController {
   }
 
   @Get('reader')
-  stream(@Query() query: {filename: string}) {
-    return query;
+  async streamFile(
+    @Req() req: Request,
+    @Res() res: Response,
+    @Query('verify') verify: string,
+    @Query('audio') audio: string,
+    @Query('filename') filename: string,
+  ) {
+    req.query.filename = filename;
+    req.query.verify = verify;
+    req.query.audio = audio;
+
+    return this.torrentServiceReader.streamFile(req, res, this.torrentService.engine);
   }
 
   
