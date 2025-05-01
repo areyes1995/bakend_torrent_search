@@ -1,82 +1,61 @@
-import { Injectable } from '@nestjs/common';
-import WebTorrent, { Torrent, TorrentFile } from 'webtorrent';
-import * as fs from 'fs';
+import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { spawn, ChildProcessWithoutNullStreams } from 'child_process';
 import * as path from 'path';
-import { Transform } from 'stream';
+import * as fs from 'fs';
 
 @Injectable()
-export class TorrentService {
-    private client: WebTorrent.Instance;
-    private torrent: Torrent | null = null;
+export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
+  private child: any;
+  private readonly mjsPath = path.resolve(__dirname, './webtorrent.mjs');
 
-    constructor() {
-        this.client = new WebTorrent();
+  onModuleInit() {
+    this.startChildProcess();
+    this.watchForChanges();
+  }
+
+  onModuleDestroy() {
+    this.stopChildProcess();
+  }
+
+  private startChildProcess() {
+    this.child = spawn('node', [this.mjsPath], {
+      stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
+    });
+
+    // Opcional: para debug
+    this.child.stdout.on('data', (data) => console.log('[Child stdout]', data.toString()));
+    this.child.stderr.on('data', (data) => console.error('[Child stderr]', data.toString()));
+  }
+
+  private stopChildProcess() {
+    if (this.child) {
+      this.child.kill();
+      this.child = null;
     }
+  }
 
-    public loadTorrent(magnetURI: string) {
-        return new Promise<void>((resolve, reject) => {
-            console.log('Loading Torrent...');
+  private watchForChanges() {
+    fs.watchFile(this.mjsPath, () => {
+      console.log('webtorrent.mjs changed. Restarting child process...');
+      this.stopChildProcess();
+      this.startChildProcess();
+    });
+  }
 
-            this.client.add(magnetURI, { path: path.resolve(__dirname, 'download') }, (torrent) => {
-                console.log('Torrent cargado:', torrent.infoHash);
-
-                torrent.pause();
-                torrent.files.forEach((file) => file.deselect());
-
-                this.torrent = torrent;
-                resolve();
-            });
-
-            this.client.on('error', (err) => {
-                console.error('Error del cliente WebTorrent:', err);
-                reject(err);
-            });
-        });
-    }
-
-    public listFiles(): string[] {
-        return this.torrent ? this.torrent.files.map((file) => file.name) : [];
-    }
-
-    public torrentPeersInfo(): void {
-        if (!this.torrent) {
-            console.log('No hay torrent cargado.');
-            return;
+  ping(callback: string, params: any): Promise<any> {
+    return new Promise((resolve, reject) => {
+      const handleMessage = (msg: any) => {
+        if (msg?.success === true) {
+          this.child.off('message', handleMessage);
+          resolve(msg);
+        } else if (msg?.success === false) {
+          this.child.off('message', handleMessage);
+          reject(msg.error || 'Unknown error');
         }
+      };
 
-        setInterval(() => {
-            console.clear();
-            console.log(`Peers conectados: ${this.torrent!.numPeers}`);
-
-            (this.torrent as any).wires.forEach((wire: any, index: number) => {
-                const peer = wire.peerAddress || 'Peer desconocido';
-                const downloadSpeed = (wire.downloadSpeed() / 1024 / 1024).toFixed(2);
-                const uploadSpeed = (wire.uploadSpeed() / 1024 / 1024).toFixed(2);
-              
-                console.log(`${index + 1}: Peer: ${peer} - Download: ${downloadSpeed} MB/s - Upload: ${uploadSpeed} MB/s`);
-              });
-              
-        }, 5000);
-    }
-
-    public async streamFile(fileName: string): Promise<NodeJS.ReadableStream | { error: string }> {
-        if (!this.torrent) return { error: 'No hay torrent cargado' };
-
-        const file = this.torrent.files.find((f) => f.name === fileName);
-        if (!file) return { error: 'Archivo no encontrado' };
-
-        return file.createReadStream();
-    }
-
-    public stopWebTorrent(callback: () => void): void {
-        console.log('Deteniendo WebTorrent...');
-        this.client.destroy((err) => {
-            if (err) {
-                console.error('Error al detener WebTorrent:', err);
-            } else {
-                console.log('WebTorrent detenido correctamente.');
-                callback();
-            }
-        });
-    }
+      this.child.on('message', handleMessage);
+      this.child.send({ type: callback, params });
+    });
+  }
 }

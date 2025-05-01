@@ -1,15 +1,13 @@
 import { Module } from '@nestjs/common';
 import { StreamingController } from './streaming.controller';
 import { StreamingService } from './services/streaming.service';
-import { TorrentStreamService } from 'src/services/webtorrent/torrentStream.service';
-import { TorrentServiceReader } from 'src/services/webtorrent/torrentStreamReader.service';
+import { WebTorrentService } from 'src/services/webtorrent/webtorrent.service';
 
 @Module({
     controllers: [StreamingController],
     providers: [
         StreamingService,
-        TorrentStreamService,
-        TorrentServiceReader,
+        WebTorrentService,
     ],
 })
 export class StreamingModule {}

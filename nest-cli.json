@@ -13,6 +13,11 @@
         "include": "views/**/*",
         "outDir": "dist",
         "watchAssets": true
+      },
+      {
+        "include": "services/webtorrent/webtorrent.mjs",
+        "outDir": "dist/src",
+        "watchAssets": true
       }
     ]
   }
