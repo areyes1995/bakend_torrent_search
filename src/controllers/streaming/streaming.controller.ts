@@ -21,7 +21,6 @@ export class StreamingController {
     const files = this.torrentService.listFiles();
     
     return files
-      // info: this.torrentService.getTorrentInfo(),
   }
 
   @Get('reader/:filename')
@@ -35,6 +34,7 @@ export class StreamingController {
     req.params.filename = filename;
     req.query.verify = verify;
     req.query.audio = audio;
+    
     
     return this.torrentServiceReader.streamFile(req, res, this.torrentService.engine);
   }

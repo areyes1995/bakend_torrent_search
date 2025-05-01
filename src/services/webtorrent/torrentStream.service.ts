@@ -15,6 +15,7 @@ export class TorrentStreamService implements OnModuleInit {
     connections: 100,
     uploads: 10,
   };
+  private bytesToMB = (bytes: number): string => (bytes / (1024 * 1024)).toFixed(2);
 
   onModuleInit() {
     if (!this.magnetURI) {
@@ -42,11 +43,24 @@ export class TorrentStreamService implements OnModuleInit {
 
       this.engine.on('ready', () => {
         console.log('✅ Torrent cargado');
+        this.engine.files.forEach((file) => {
+          file.deselect();
+        });
+
         // this.engine.files.forEach((file) => {
         //   console.log(`📁 Archivo: ${file.name}`);
         // });
         resolve();
       });
+
+      this.engine.on('download', (pieceIndex) => {
+        console.log('⬇️ Descargando pieza:', pieceIndex);
+      });
+
+      setInterval(() => {
+        console.clear();
+        console.log(this.getTorrentInfo());
+      }, 1000);
 
       this.engine.on('error', (err) => {
         console.error('❌ Error al cargar el torrent:', err);
@@ -76,14 +90,18 @@ export class TorrentStreamService implements OnModuleInit {
   getTorrentInfo() {
     if (!this.engine) return null;
 
+    const swarm = this.engine.swarm;
+  
     return {
-      files: this.engine.files.map((f) => ({
-        name: f.name,
-        length: f.length,
-      })),
-      downloaded: this.engine.swarm.downloaded,
-      uploaded: this.engine.swarm.uploaded,
-      peers: this.engine.swarm.wires.length,
+      // files: this.engine.files.map((f) => ({
+      //   name: f.name,
+      //   length: this.bytesToMB(f.length),  // Convertir tamaño del archivo a MB
+      // })),
+      // downloaded: this.bytesToMB(swarm.downloaded),  // Convertir bytes descargados a MB
+      // uploaded: this.bytesToMB(swarm.uploaded),      // Convertir bytes subidos a MB
+      peers: swarm.wires.length,                // Número de peers conectados
+      downloadSpeed: this.bytesToMB(swarm.downloadSpeed()),  // Velocidad de descarga en MB/s
+      // uploadSpeed: this.bytesToMB(swarm.uploadSpeed()),      // Velocidad de subida en MB/s
     };
   }
 }
