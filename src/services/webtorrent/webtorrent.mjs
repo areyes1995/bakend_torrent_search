@@ -25,10 +25,12 @@ class WebTorrent {
         return process.send({ success: true, id, data: {msg: 'Torrent already loaded', id,} });
         // return process.send({ success: true, id, files: this.torrents.get(id).files.map(f => f.name), message: 'Torrent already loaded' });
       }
-
+      
       const torrent = client.add(magnet_uri, { download: false });
   
       torrent.on('metadata', () => {
+        console.log('magnet iniciado');
+        
         torrent.pause();
         torrent.files.forEach((file) => file.deselect());
         this.torrents.set(id, torrent);
@@ -45,7 +47,16 @@ class WebTorrent {
   }
 
   files(data) {
-    process.send({ success: true, data: { files: this.torrents.get(id).files.map(f => f.name) } });
+    try {
+      if (!this.torrents.has(data.params.id)) {
+        return process.send({ success: false, data: {error: 'Magnet ID not found', id: data.params.id,} });
+      }
+  
+      process.send({ success: true, data: { files: this.torrents.get(data.params.id).files.map(f => f.name) } });
+    }
+    catch(error) {
+      return process.send({ success: false, error: {msg: 'Magnet ID not found', id: data.params.id,} });
+    }
   }
   
 }

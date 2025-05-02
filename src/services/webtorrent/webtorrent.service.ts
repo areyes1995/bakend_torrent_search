@@ -25,6 +25,11 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
     // Opcional: para debug
     this.child.stdout.on('data', (data) => console.log('[Child stdout]', data.toString()));
     this.child.stderr.on('data', (data) => console.error('[Child stderr]', data.toString()));
+
+    this.child.on('message', (msg) => {
+      if (msg?.log) console.log('[Child log]', msg.log);
+      if (msg?.error) console.error('[Child error]', msg.error);
+    });
   }
 
   private stopChildProcess() {
@@ -45,13 +50,15 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
   ping(callback: string, params: any): Promise<any> {
     return new Promise((resolve, reject) => {
       const handleMessage = (msg: any) => {
-        if (msg?.success === true) {
-          this.child.off('message', handleMessage);
-          resolve(msg);
-        } else if (msg?.success === false) {
-          this.child.off('message', handleMessage);
-          reject(msg.error || 'Unknown error');
-        }
+        this.child.off('message', handleMessage);
+        resolve(msg);
+        // if (msg?.success === true) {
+        //   this.child.off('message', handleMessage);
+        //   resolve(msg);
+        // } else if (msg?.success === false) {
+        //   this.child.off('message', handleMessage);
+        //   reject(msg.error || 'Unknown error');
+        // }
       };
 
       this.child.on('message', handleMessage);
