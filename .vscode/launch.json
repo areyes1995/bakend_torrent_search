@@ -5,7 +5,7 @@
         "type": "node",
         "request": "launch",
         "name": "Debug NestJS in WSL",
-        "runtimeExecutable": "/home/areyes/.nvm/versions/node/v22.13.1/bin/node",
+        "runtimeExecutable": "/home/areyes/.nvm/versions/node/v22.15.0/bin/node",
         "args": [
           "${workspaceFolder}/node_modules/@nestjs/cli/bin/nest.js",
           "start",

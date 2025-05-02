@@ -17,17 +17,13 @@ class WebTorrent {
     process.send({ success: true, data: 'correctamente' });
   }
 
-  loadFiles(data) {
+  loader(data) {
     try {
       const { id, magnet_uri } = data.params;
 
       if (this.torrents.has(id)) {
-        return process.send({
-          success: true,
-          id,
-          files: this.torrents.get(id).files.map(f => f.name),
-          message: 'Torrent already loaded'
-        });
+        return process.send({ success: true, id, data: {msg: 'Torrent already loaded', id,} });
+        // return process.send({ success: true, id, files: this.torrents.get(id).files.map(f => f.name), message: 'Torrent already loaded' });
       }
 
       const torrent = client.add(magnet_uri, { download: false });
@@ -36,16 +32,20 @@ class WebTorrent {
         torrent.pause();
         torrent.files.forEach((file) => file.deselect());
         this.torrents.set(id, torrent);
-        
-        process.send({ success: true, files: torrent.files.map(f => f.name) });
+        // torrent.files.map(f => f.name)
+        process.send({ success: true, data: {msg: 'Magnet has been added successfully', id,} });
       });
   
       torrent.on('error', (err) => {
-        process.send({ success: true, error: err.message });
+        process.send({ success: false, error: err.message });
       });
     } catch (error) {
-      process.send({ success: true, error: error.message });
+      process.send({ success: false, error: error.message });
     }
+  }
+
+  files(data) {
+    process.send({ success: true, data: { files: this.torrents.get(id).files.map(f => f.name) } });
   }
   
 }
