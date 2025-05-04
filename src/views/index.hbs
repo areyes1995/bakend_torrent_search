@@ -23,59 +23,68 @@
     </style>
 </head>
 <body>
-    {{!-- <h1>Reproductor de Video</h1> --}}
-    
     <div class="file-list">
         <h2>Archivos disponibles</h2>
         <ul id="fileList"></ul>
     </div>
-    
-    {{!-- <h2>Reproducción de Video</h2> --}}
+
     <video id="videoPlayer" controls playsinline>
         <source id="videoSource" src="" type="video/mp4">
         Tu navegador no soporta la reproducción de video.
     </video>
 
     <audio id="streamRequester" controls style="display:none;"></audio>
-    
+
     <script src="https://cdn.plyr.io/3.7.8/plyr.js"></script>
     <script>
         const base_uri = 'http://localhost:3000/streaming';
 
         const player = new Plyr('#videoPlayer');
         const streamRequester = document.getElementById('streamRequester');
-
-        const audioPlayer = new Audio();
-
-        let needAudioCodec = false;
+        const videoPlayer = document.getElementById('videoPlayer');
 
         async function loadFiles() {
-            const response = await fetch(base_uri+'/load-files');
-            
-            const files = await response.json();
-            const fileListElement = document.getElementById('fileList');
+            try {
+                const response = await fetch(base_uri + '/files');
+                const res = await response.json();
 
-            files.forEach(filename => {
-                const listItem = document.createElement('li');
-                listItem.innerText = filename;
+                if (res.data.error) {
+                    alert('Video no encontrado');
+                    return;
+                }
 
-                listItem.addEventListener('click', async () => {
-                    const videoSource = document.getElementById('videoSource');
-                    videoSource.src = base_uri+`/reader/${encodeURIComponent(filename)}`;
-                    document.getElementById('videoPlayer').load();
+                const files = res.data.files;
+                const fileListElement = document.getElementById('fileList');
+                files.forEach(filename => {
+                    const listItem = document.createElement('li');
+                    listItem.innerText = filename;
 
-                    player.play();
-                    //await checkAudioCodec(filename);
-                    //addAudioCodec(filename);
-                    //playVideo();
+                    listItem.addEventListener('click', async () => {
+                        player.stop(); //limpiar source
+                        player.source = null;
+
+                        const videoSource = document.getElementById('videoSource');
+                        const stream_uri = base_uri + `/stream/1/${encodeURIComponent(filename)}`;
+
+                        // Limpiar event listeners anteriores
+                        videoPlayer.onerror = null;
+
+                        videoSource.src = stream_uri;
+                        videoPlayer.load();
+                        player.play();
+
+                        // Si falla la carga del video
+                        videoPlayer.onerror = function() {
+                            alert('Error al cargar el video. Puede que el archivo no exista o haya un problema en el servidor.');
+                        };
+                    });
+
+                    fileListElement.appendChild(listItem);
                 });
-
-                fileListElement.appendChild(listItem);
-            });
+            } catch (err) {
+                alert('Error al obtener la lista de archivos');
+            }
         }
-
-        // Sincronización del audio con el video al cambiar el rango
-    
 
         loadFiles();
     </script>
