@@ -7,6 +7,7 @@ import { Response } from 'express';
 @Injectable()
 export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
   private child: any;
+  private pendingStreams = new Map<string, (msg: any) => void>();
   private readonly mjsPath = path.resolve(__dirname, './webtorrent.mjs');
 
   onModuleInit() {
@@ -31,6 +32,9 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
     );
 
     this.child.on('message', (msg) => {
+      const handler = this.pendingStreams.get(msg.requestId);
+      if (handler) handler(msg);
+      
       if (msg?.log) console.log('[Child log]', msg.log);
       if (msg?.error) console.error('[Child error]', msg.error);
     });
@@ -63,28 +67,31 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async streamFileToClient(params: any, res: Response) {
-    return new Promise<void>((resolve, reject) => {
-      const handleMessage = (msg: any) => {
-        if (msg.type === 'stream-chunk') {
-          res.write(Buffer.from(msg.data, 'base64'));
-        } else if (msg.type === 'stream-end') {
-          res.end();
-          cleanup();
-          resolve();
-        } else if (msg.type === 'stream-error') {
-          res.status(500).send(`Stream error: ${msg.error}`);
-          cleanup();
-          reject(new Error(msg.error));
-        }
-      };
+async streamFileToClient(params: any, res: Response): Promise<void> {
+  const requestId = crypto.randomUUID(); // Usa tu generador UUID preferido
 
-      const cleanup = () => {
-        this.child.off('message', handleMessage);
-      };
+  return new Promise((resolve, reject) => {
+    const handleMessage = (msg: any) => {
+      if (msg.type === 'stream-chunk') {
+        res.write(Buffer.from(msg.data, 'base64'));
+      } else if (msg.type === 'stream-end') {
+        res.end();
+        cleanup();
+        resolve();
+      } else if (msg.type === 'stream-error') {
+        res.status(500).send(`Stream error: ${msg.error}`);
+        cleanup();
+        reject(new Error(msg.error));
+      }
+    };
 
-      this.child.on('message', handleMessage);
-      this.child.send({ type: 'streamFileToClient', params });
-    });
-  }
+    const cleanup = () => {
+      this.pendingStreams.delete(requestId);
+    };
+
+    this.pendingStreams.set(requestId, handleMessage);
+ 
+    this.child.send({ type: 'streamFileToClient', params: { ...params, requestId } });
+  });
+}
 }

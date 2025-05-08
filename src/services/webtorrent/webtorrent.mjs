@@ -105,8 +105,8 @@ class WebTorrent {
   
   async streamFileToClient(data) {
     try {
-      const { id, filename, rangeStart = 0, rangeEnd = null, activeStream } = data.params;
-
+      const { id, filename, rangeStart = 0, rangeEnd = null, activeStream, requestId } = data.params;
+      
       if (!this.torrents.has(Number(id))) {
         return process.send({ success: false, error: 'Magnet ID not found' });
       }
@@ -132,6 +132,7 @@ class WebTorrent {
         }
 
         process.send({
+          requestId,
           success: true,
           type: 'stream-chunk',
           data: chunk.toString('base64'),
@@ -145,6 +146,7 @@ class WebTorrent {
         }
 
         process.send({
+          requestId,
           success: true,
           type: 'stream-end',
           message: 'Stream completed',
@@ -158,6 +160,7 @@ class WebTorrent {
         }
 
         process.send({
+          requestId,
           success: false,
           type: 'stream-error',
           error: err.message,

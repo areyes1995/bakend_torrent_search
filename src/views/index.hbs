@@ -28,7 +28,7 @@
         <ul id="fileList"></ul>
     </div>
 
-    <video id="videoPlayer" controls playsinline>
+    <video id="videoPlayer" controls playsinline onerror="handleVideoError">
         <source id="videoSource" src="" type="video/mp4">
         Tu navegador no soporta la reproducción de video.
     </video>
@@ -84,6 +84,12 @@
             } catch (err) {
                 alert('Error al obtener la lista de archivos');
             }
+            
+        }
+
+        function handleVideoError(event) {
+            console.log(event)
+            console.log('asdasd')
         }
 
         loadFiles();
