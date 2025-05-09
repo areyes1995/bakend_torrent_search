@@ -85,6 +85,21 @@ export class StreamingController {
     }
   }
   
+  @Get('thumbnail')
+  async getThumbnail(
+    @Query('id') id: number,
+    @Query('filename') filename: string,
+    @Query('time') time: number,
+    @Res() res: Response
+  ) {
+    try {
+      await this.webtorrent.generateThumbnail({ id, filename, time }, res);
+    } catch (error) {
+      console.error('Error al generar la miniatura:', error);
+      res.status(500).json({ success: false, message: 'Error al generar la miniatura' });
+    }
+  }
+
   @Get('audio-codec/:filename')
   async audioCodec(
     @Req() req: Request,

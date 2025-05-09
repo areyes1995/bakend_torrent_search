@@ -67,31 +67,63 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-async streamFileToClient(params: any, res: Response): Promise<void> {
-  const requestId = crypto.randomUUID(); // Usa tu generador UUID preferido
+  async streamFileToClient(params: any, res: Response): Promise<void> {
+    const requestId = crypto.randomUUID(); // Usa tu generador UUID preferido
 
-  return new Promise((resolve, reject) => {
-    const handleMessage = (msg: any) => {
-      if (msg.type === 'stream-chunk') {
-        res.write(Buffer.from(msg.data, 'base64'));
-      } else if (msg.type === 'stream-end') {
-        res.end();
-        cleanup();
-        resolve();
-      } else if (msg.type === 'stream-error') {
-        res.status(500).send(`Stream error: ${msg.error}`);
-        cleanup();
-        reject(new Error(msg.error));
-      }
-    };
+    return new Promise((resolve, reject) => {
+      const handleMessage = (msg: any) => {
+        if (msg.type === 'stream-chunk') {
+          res.write(Buffer.from(msg.data, 'base64'));
+        } else if (msg.type === 'stream-end') {
+          res.end();
+          cleanup();
+          resolve();
+        } else if (msg.type === 'stream-error') {
+          res.status(500).send(`Stream error: ${msg.error}`);
+          cleanup();
+          reject(new Error(msg.error));
+        }
+      };
 
-    const cleanup = () => {
-      this.pendingStreams.delete(requestId);
-    };
+      const cleanup = () => {
+        this.pendingStreams.delete(requestId);
+      };
 
-    this.pendingStreams.set(requestId, handleMessage);
- 
-    this.child.send({ type: 'streamFileToClient', params: { ...params, requestId } });
-  });
-}
+      this.pendingStreams.set(requestId, handleMessage);
+  
+      this.child.send({ type: 'streamFileToClient', params: { ...params, requestId } });
+    });
+  }
+  
+  async generateThumbnail(params: any, res: Response): Promise<void> {
+    const requestId = crypto.randomUUID();
+  
+    return new Promise((resolve, reject) => {
+      const handleMessage = (msg: any) => {
+        if (msg.requestId !== requestId) return;
+  
+        if (msg.type === 'thumbnail') {
+          res.setHeader('Content-Type', 'image/jpeg');
+          res.send(Buffer.from(msg.data, 'base64'));
+          cleanup();
+          resolve();
+        } else if (msg.type === 'thumbnail-error') {
+          res.status(500).send(`Thumbnail error: ${msg.error}`);
+          cleanup();
+          reject(new Error(msg.error));
+        }
+      };
+  
+      const cleanup = () => {
+        this.pendingStreams.delete(requestId);
+      };
+  
+      this.pendingStreams.set(requestId, handleMessage);
+  
+      this.child.send({
+        type: 'generateThumbnail',
+        params: { ...params, requestId },
+      });
+    });
+  }
 }

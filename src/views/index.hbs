@@ -28,7 +28,7 @@
         <ul id="fileList"></ul>
     </div>
 
-    <video id="videoPlayer" controls playsinline onerror="handleVideoError">
+    <video id="videoPlayer" controls playsinline>
         <source id="videoSource" src="" type="video/mp4">
         Tu navegador no soporta la reproducción de video.
     </video>
@@ -40,8 +40,10 @@
         const base_uri = 'http://localhost:3000/streaming';
 
         const player = new Plyr('#videoPlayer');
-        const streamRequester = document.getElementById('streamRequester');
         const videoPlayer = document.getElementById('videoPlayer');
+        const videoSource = document.getElementById('videoSource');
+
+        let monitorInterval = null;
 
         async function loadFiles() {
             try {
@@ -55,41 +57,79 @@
 
                 const files = res.data.files;
                 const fileListElement = document.getElementById('fileList');
+
                 files.forEach(filename => {
                     const listItem = document.createElement('li');
                     listItem.innerText = filename;
 
                     listItem.addEventListener('click', async () => {
-                        player.stop(); //limpiar source
+                        player.stop();
                         player.source = null;
 
-                        const videoSource = document.getElementById('videoSource');
+                        if (monitorInterval) {
+                            clearInterval(monitorInterval);
+                            monitorInterval = null;
+                        }
+
                         const stream_uri = base_uri + `/stream/1/${encodeURIComponent(filename)}`;
-
-                        // Limpiar event listeners anteriores
-                        videoPlayer.onerror = null;
-
                         videoSource.src = stream_uri;
                         videoPlayer.load();
                         player.play();
 
-                        // Si falla la carga del video
-                        videoPlayer.onerror = function() {
+                        let lastTime = 0;
+                        let stuckCounter = 0;
+
+                        const startMonitoring = () => {
+                            if (monitorInterval) clearInterval(monitorInterval);
+                            monitorInterval = setInterval(() => {
+                                if (!videoPlayer.paused && !videoPlayer.ended) {
+                                    if (videoPlayer.currentTime === lastTime) {
+                                        stuckCounter++;
+                                        if (stuckCounter >= 3) {
+                                            console.warn('⚠️ El video parece estar congelado. Reiniciando...');
+                                            const resumeTime = videoPlayer.currentTime;
+                                            resetVideoSrc(stream_uri, resumeTime);
+                                        }
+                                    } else {
+                                        stuckCounter = 0;
+                                        lastTime = videoPlayer.currentTime;
+                                    }
+                                }
+                            }, 3000);
+                        };
+
+                        videoPlayer.removeEventListener('playing', startMonitoring);
+                        videoPlayer.addEventListener('playing', startMonitoring, { once: true });
+
+                        videoPlayer.onerror = function () {
                             alert('Error al cargar el video. Puede que el archivo no exista o haya un problema en el servidor.');
                         };
+
+                        videoPlayer.addEventListener('ended', () => {
+                            if (monitorInterval) clearInterval(monitorInterval);
+                        }, { once: true });
                     });
 
                     fileListElement.appendChild(listItem);
                 });
             } catch (err) {
                 alert('Error al obtener la lista de archivos');
+                console.error(err);
             }
-            
         }
 
-        function handleVideoError(event) {
-            console.log(event)
-            console.log('asdasd')
+        function resetVideoSrc(uri, resumeTime) {
+            videoPlayer.pause();
+            videoSource.src = '';
+            videoPlayer.load();
+
+            videoSource.src = uri;
+            videoPlayer.load();
+
+            videoPlayer.addEventListener('loadedmetadata', () => {
+                videoPlayer.currentTime = resumeTime;
+                videoPlayer.play();
+            }, { once: true });
         }
 
         loadFiles();

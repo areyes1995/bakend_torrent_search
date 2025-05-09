@@ -1,8 +1,10 @@
 import webtorrent from 'webtorrent';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import ffmpeg from 'fluent-ffmpeg';
+import ffmpegPath from 'ffmpeg-static';
+import { PassThrough } from 'stream';
+// import path from 'path';
+// import { fileURLToPath } from 'url';
+// const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const client = new webtorrent();
 
 class WebTorrent {
@@ -170,6 +172,56 @@ class WebTorrent {
       process.send({ success: false, error: error.message });
     }
   }
+
+  async generateThumbnail(data) {
+    const { id, filename, time = 1, requestId } = data.params;
+  
+    try {
+      // Verifica si el ID del magnet existe
+      if (!this.torrents.has(Number(id))) {
+        return process.send({ type: 'thumbnail-error', requestId, error: 'Magnet ID not found' });
+      }
+  
+      const torrent = this.torrents.get(Number(id));
+      const file = torrent.files.find((f) => f.name === filename);
+  
+      if (!file) {
+        return process.send({ type: 'thumbnail-error', requestId, error: 'File not found in torrent' });
+      }
+  
+      const readStream = file.createReadStream({ start: 0, end: 2 * 1024 * 1024 }); // ~2MB
+      const pass = new PassThrough(); // Flujo de datos para recibir el resultado
+      const chunks = [];
+  
+      // Procesa el archivo para obtener el thumbnail
+      ffmpeg(readStream)
+        .seekInput(time)
+        .outputFormat('image2')
+        .outputOptions('-vframes', '1')
+        .on('error', (err) => {
+          process.send({ type: 'thumbnail-error', requestId, error: err.message });
+        })
+        .on('end', () => {
+          // Una vez procesado, convierte el resultado a base64 y envíalo
+          const buffer = Buffer.concat(chunks);
+          const base64 = buffer.toString('base64');
+          process.send({
+            type: 'thumbnail-success',
+            requestId,
+            data: `data:image/jpeg;base64,${base64}`, // Formato base64 con el tipo MIME
+          });
+        })
+        .pipe(pass, { end: true }); // Pasa los datos al PassThrough
+  
+      // Acumula los chunks generados por el stream
+      pass.on('data', (chunk) => chunks.push(chunk));
+  
+    } catch (error) {
+      // En caso de error, envía el mensaje de error
+      process.send({ type: 'thumbnail-error', requestId, error: error.message });
+    }
+  }
+  
 }
 
 const service = new WebTorrent();
