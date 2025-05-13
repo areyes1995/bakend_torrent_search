@@ -9,9 +9,11 @@ const client = new webtorrent();
 
 class WebTorrent {
   torrents = null;
+  thumbnailCache = null;
 
   constructor() {
     this.torrents = new Map();
+    this.thumbnailCache = new Map();
   }
 
   ping(msg) {
@@ -172,55 +174,87 @@ class WebTorrent {
       process.send({ success: false, error: error.message });
     }
   }
-
-  async generateThumbnail(data) {
-    const { id, filename, time = 1, requestId } = data.params;
   
+  async generateThumbnail(data) {
     try {
-      // Verifica si el ID del magnet existe
+      const { id, filename, timestamp = 10, requestId } = data.params;
+      const cacheKey = `${id}:${filename}:${timestamp}`;
+  
+      // Verificar si el thumbnail ya está en caché
+      if (this.thumbnailCache.has(cacheKey)) {
+        return process.send({
+          requestId,
+          success: true,
+          type: 'thumbnail',
+          data: this.thumbnailCache.get(cacheKey),
+        });
+      }
+  
       if (!this.torrents.has(Number(id))) {
-        return process.send({ type: 'thumbnail-error', requestId, error: 'Magnet ID not found' });
+        return process.send({
+          requestId,
+          success: false,
+          type: 'thumbnail-error',
+          error: 'Magnet ID not found',
+        });
       }
   
       const torrent = this.torrents.get(Number(id));
       const file = torrent.files.find((f) => f.name === filename);
   
       if (!file) {
-        return process.send({ type: 'thumbnail-error', requestId, error: 'File not found in torrent' });
+        return process.send({
+          requestId,
+          success: false,
+          type: 'thumbnail-error',
+          error: 'File not found in torrent',
+        });
       }
   
-      const readStream = file.createReadStream({ start: 0, end: 2 * 1024 * 1024 }); // ~2MB
-      const pass = new PassThrough(); // Flujo de datos para recibir el resultado
-      const chunks = [];
+      file.select();
   
-      // Procesa el archivo para obtener el thumbnail
-      ffmpeg(readStream)
-        .seekInput(time)
-        .outputFormat('image2')
-        .outputOptions('-vframes', '1')
+      const videoStream = file.createReadStream();
+      const passThrough = new PassThrough();
+      videoStream.pipe(passThrough);
+  
+      ffmpeg.setFfmpegPath(ffmpegPath);
+  
+      const buffers = [];
+  
+      ffmpeg(passThrough)
+        .inputOptions([`-ss ${timestamp}`])
+        .outputOptions(['-frames:v 1', '-f image2', '-q:v 2'])
         .on('error', (err) => {
-          process.send({ type: 'thumbnail-error', requestId, error: err.message });
-        })
-        .on('end', () => {
-          // Una vez procesado, convierte el resultado a base64 y envíalo
-          const buffer = Buffer.concat(chunks);
-          const base64 = buffer.toString('base64');
           process.send({
-            type: 'thumbnail-success',
             requestId,
-            data: `data:image/jpeg;base64,${base64}`, // Formato base64 con el tipo MIME
+            success: false,
+            type: 'thumbnail-error',
+            error: `FFmpeg error: ${err.message}`,
           });
         })
-        .pipe(pass, { end: true }); // Pasa los datos al PassThrough
-  
-      // Acumula los chunks generados por el stream
-      pass.on('data', (chunk) => chunks.push(chunk));
+        .on('end', () => {
+          const thumbnailBase64 = Buffer.concat(buffers).toString('base64');
+          this.thumbnailCache.set(cacheKey, thumbnailBase64); // Guardar en caché
+          process.send({
+            requestId,
+            success: true,
+            type: 'thumbnail',
+            data: thumbnailBase64,
+          });
+        })
+        .pipe()
+        .on('data', (chunk) => buffers.push(chunk));
   
     } catch (error) {
-      // En caso de error, envía el mensaje de error
-      process.send({ type: 'thumbnail-error', requestId, error: error.message });
+      process.send({
+        requestId: data.params.requestId,
+        success: false,
+        type: 'thumbnail-error',
+        error: error.message,
+      });
     }
   }
+  
   
 }
 

@@ -96,34 +96,35 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
   }
   
   async generateThumbnail(params: any, res: Response): Promise<void> {
-    const requestId = crypto.randomUUID();
-  
+    const requestId = crypto.randomUUID(); // Genera ID único para la solicitud
+
     return new Promise((resolve, reject) => {
       const handleMessage = (msg: any) => {
         if (msg.requestId !== requestId) return;
-  
+
         if (msg.type === 'thumbnail') {
           res.setHeader('Content-Type', 'image/jpeg');
           res.send(Buffer.from(msg.data, 'base64'));
           cleanup();
           resolve();
         } else if (msg.type === 'thumbnail-error') {
-          res.status(500).send(`Thumbnail error: ${msg.error}`);
+          // res.status(500).send(`Thumbnail error: ${msg.error}`);
           cleanup();
-          reject(new Error(msg.error));
+          // reject(new Error(msg.error));
         }
       };
-  
+
       const cleanup = () => {
         this.pendingStreams.delete(requestId);
       };
-  
+
       this.pendingStreams.set(requestId, handleMessage);
-  
+
       this.child.send({
         type: 'generateThumbnail',
         params: { ...params, requestId },
       });
     });
   }
+  
 }

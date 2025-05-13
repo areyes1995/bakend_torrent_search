@@ -85,18 +85,25 @@ export class StreamingController {
     }
   }
   
-  @Get('thumbnail')
+  @Get('thumbnail/batch')
   async getThumbnail(
-    @Query('id') id: number,
+    @Query('id') id: string,
     @Query('filename') filename: string,
-    @Query('time') time: number,
-    @Res() res: Response
+    @Query('timestamp') timestamp: string,
+    @Res() res: Response,
   ) {
     try {
-      await this.webtorrent.generateThumbnail({ id, filename, time }, res);
-    } catch (error) {
-      console.error('Error al generar la miniatura:', error);
-      res.status(500).json({ success: false, message: 'Error al generar la miniatura' });
+      return this.webtorrent.generateThumbnail(
+        {
+          id: Number(id),
+          filename,
+          timestamp: Number(timestamp) || 10,
+        },
+        res,
+      );
+    }
+    catch(error) {
+      res.status(500).send('Internal server error');
     }
   }
 
