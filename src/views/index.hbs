@@ -51,7 +51,6 @@
     Tu navegador no soporta la reproducción de video.
   </video>
 
-  <!-- Overlay para thumbnail -->
   <div id="thumbnailOverlay">
     <img src="" alt="thumbnail" />
   </div>
@@ -67,169 +66,159 @@
     const videoId = 1;
 
     let currentFilename = '';
-    let lastThumbnailTimestamp = null;
+    let thumbnailsArray = [];
 
-    let currentAbortController = null;
-    let lastRequestedThumbnail = null;
-
-    const THUMBNAIL_INTERVAL = 15; // cambiar a 10 segundos
+    const THUMBNAIL_INTERVAL = 15;
 
     function waitForProgressBar(callback) {
-        const observer = new MutationObserver(() => {
-            const progressBar = document.querySelector('.plyr__progress');
-            if (progressBar) {
-            observer.disconnect();
-            callback(progressBar);
-            }
-        });
-
-        observer.observe(document.body, { childList: true, subtree: true });
+      const observer = new MutationObserver(() => {
+        const progressBar = document.querySelector('.plyr__progress');
+        if (progressBar) {
+          observer.disconnect();
+          callback(progressBar);
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
     }
 
-
-    function setupThumbnailHover() {
+   function setupThumbnailHover() {
         waitForProgressBar((progressBar) => {
-            progressBar.addEventListener('mousemove', async (e) => {
-                
-            if (!currentFilename || !videoPlayer.duration) return;
+        progressBar.addEventListener('mousemove', (e) => {
+            if (!currentFilename || !videoPlayer.duration || thumbnailsArray.length === 0) return;
 
-            const rect = progressBar.getBoundingClientRect();
-            const percent = (e.clientX - rect.left) / rect.width;
-            let timestamp = percent * videoPlayer.duration;
+                const rect = progressBar.getBoundingClientRect();
+                const percent = (e.clientX - rect.left) / rect.width;
+                let timestamp = percent * videoPlayer.duration;
+                timestamp = Math.floor(timestamp / THUMBNAIL_INTERVAL) * THUMBNAIL_INTERVAL;
 
-            timestamp = Math.floor(timestamp / THUMBNAIL_INTERVAL) * THUMBNAIL_INTERVAL;
+                const base64Image = thumbnailsArray.find(t => Number(t.timestamp) === timestamp);
 
-            if (timestamp === lastRequestedThumbnail) return;
-            lastRequestedThumbnail = timestamp;
+                //console.log(base64Image)
+                if (!base64Image || base64Image.image === undefined) return;
 
-            if (currentAbortController) {
-                console.log('abort')
-                currentAbortController.abort();
-            }
-
-            currentAbortController = new AbortController();
-            const { signal } = currentAbortController;
-
-            const url = `${base_uri}/thumbnail/batch?id=${videoId}&filename=${encodeURIComponent(currentFilename)}&timestamp=${timestamp}`;
-
-            try {
-                const response = await fetch(url, { signal });
-                const blob = await response.blob();
-                const imageUrl = URL.createObjectURL(blob);
-
-                thumbnailImage.src = imageUrl;
+                thumbnailImage.src = `data:image/jpeg;base64,${base64Image.image}`;
                 thumbnailOverlay.style.display = 'block';
                 thumbnailOverlay.style.left = `${e.pageX - 80}px`;
                 thumbnailOverlay.style.top = `${rect.top - 100 + window.scrollY}px`;
-            } catch (err) {
-                if (err.name !== 'AbortError') {
-                console.error('Error cargando thumbnail:', err);
-                }
-                thumbnailOverlay.style.display = 'none';
-            }
             });
 
             progressBar.addEventListener('mouseleave', () => {
-            if (currentAbortController) {
-                currentAbortController.abort();
-                currentAbortController = null;
-            }
-            thumbnailOverlay.style.display = 'none';
-            lastRequestedThumbnail = null;
+                thumbnailOverlay.style.display = 'none';
             });
         });
     }
+
 
     let monitorInterval = null;
 
     async function loadFiles() {
-        try {
-            const response = await fetch(base_uri + '/files');
-            const res = await response.json();
+      try {
+        const response = await fetch(base_uri + '/files');
+        const res = await response.json();
 
-            if (res.data.error) {
-                alert('Video no encontrado');
-                return;
+        if (res.data.error) {
+          alert('Video no encontrado');
+          return;
+        }
+
+        const files = res.data.files;
+        const fileListElement = document.getElementById('fileList');
+
+        files.forEach(filename => {
+          const listItem = document.createElement('li');
+          listItem.innerText = filename;
+
+          listItem.addEventListener('click', async () => {
+            player.stop();
+            player.source = null;
+
+            if (monitorInterval) {
+              clearInterval(monitorInterval);
+              monitorInterval = null;
             }
 
-            const files = res.data.files;
-            const fileListElement = document.getElementById('fileList');
+            const stream_uri = base_uri + `/stream/1/${encodeURIComponent(filename)}`;
+            videoSource.src = stream_uri;
+            videoPlayer.load();
+            player.play();
 
-            files.forEach(filename => {
-                const listItem = document.createElement('li');
-                listItem.innerText = filename;
+            let lastTime = 0;
+            let stuckCounter = 0;
 
-                listItem.addEventListener('click', async () => {
-                    player.stop();
-                    player.source = null;
-
-                    if (monitorInterval) {
-                        clearInterval(monitorInterval);
-                        monitorInterval = null;
+            const startMonitoring = () => {
+              if (monitorInterval) clearInterval(monitorInterval);
+              monitorInterval = setInterval(() => {
+                if (!videoPlayer.paused && !videoPlayer.ended) {
+                  if (videoPlayer.currentTime === lastTime) {
+                    stuckCounter++;
+                    if (stuckCounter >= 3) {
+                      console.warn('⚠️ El video parece estar congelado. Reiniciando...');
+                      const resumeTime = videoPlayer.currentTime;
+                      resetVideoSrc(stream_uri, resumeTime);
                     }
+                  } else {
+                    stuckCounter = 0;
+                    lastTime = videoPlayer.currentTime;
+                  }
+                }
+              }, 3000);
+            };
 
-                    const stream_uri = base_uri + `/stream/1/${encodeURIComponent(filename)}`;
-                    videoSource.src = stream_uri;
-                    videoPlayer.load();
-                    player.play();
+            videoPlayer.removeEventListener('playing', startMonitoring);
+            videoPlayer.addEventListener('playing', startMonitoring, { once: true });
 
-                    let lastTime = 0;
-                    let stuckCounter = 0;
+            videoPlayer.onerror = function () {
+              alert('Error al cargar el video. Puede que el archivo no exista o haya un problema en el servidor.');
+            };
 
-                    const startMonitoring = () => {
-                        if (monitorInterval) clearInterval(monitorInterval);
-                        monitorInterval = setInterval(() => {
-                            if (!videoPlayer.paused && !videoPlayer.ended) {
-                                if (videoPlayer.currentTime === lastTime) {
-                                    stuckCounter++;
-                                    if (stuckCounter >= 3) {
-                                        console.warn('⚠️ El video parece estar congelado. Reiniciando...');
-                                        const resumeTime = videoPlayer.currentTime;
-                                        resetVideoSrc(stream_uri, resumeTime);
-                                    }
-                                } else {
-                                    stuckCounter = 0;
-                                    lastTime = videoPlayer.currentTime;
-                                }
-                            }
-                        }, 3000);
-                    };
+            videoPlayer.addEventListener('ended', () => {
+              if (monitorInterval) clearInterval(monitorInterval);
+            }, { once: true });
 
-                    videoPlayer.removeEventListener('playing', startMonitoring);
-                    videoPlayer.addEventListener('playing', startMonitoring, { once: true });
+            currentFilename = filename;
+            thumbnailsArray = [];
+            await preloadThumbnails();
+            setupThumbnailHover();
+          });
 
-                    videoPlayer.onerror = function () {
-                        alert('Error al cargar el video. Puede que el archivo no exista o haya un problema en el servidor.');
-                    };
+          fileListElement.appendChild(listItem);
+        });
+      } catch (err) {
+        alert('Error al obtener la lista de archivos');
+        console.error(err);
+      }
+    }
 
-                    videoPlayer.addEventListener('ended', () => {
-                        if (monitorInterval) clearInterval(monitorInterval);
-                    }, { once: true });
+    async function preloadThumbnails() {
+      try {
+        const url = `${base_uri}/thumbnail/batch?id=${videoId}&filename=${encodeURIComponent(currentFilename)}`;
+        const response = await fetch(url);
+        const json = await response.json();
 
-                    currentFilename = filename;
-                    setupThumbnailHover();
-                });
-                
-                fileListElement.appendChild(listItem);
-            });
-        } catch (err) {
-            alert('Error al obtener la lista de archivos');
-            console.error(err);
+        if (json.success && json.thumbnails) {
+          thumbnailsArray = json.thumbnails;
+          console.log(json)
+        } else {
+          thumbnailsArray = [];
         }
+      } catch (err) {
+        console.error('Error cargando thumbnails:', err);
+        thumbnailsArray = [];
+      }
     }
 
     function resetVideoSrc(uri, resumeTime) {
-        videoPlayer.pause();
-        videoSource.src = '';
-        videoPlayer.load();
+      videoPlayer.pause();
+      videoSource.src = '';
+      videoPlayer.load();
 
-        videoSource.src = uri;
-        videoPlayer.load();
+      videoSource.src = uri;
+      videoPlayer.load();
 
-        videoPlayer.addEventListener('loadedmetadata', () => {
-            videoPlayer.currentTime = resumeTime;
-            videoPlayer.play();
-        }, { once: true });
+      videoPlayer.addEventListener('loadedmetadata', () => {
+        videoPlayer.currentTime = resumeTime;
+        videoPlayer.play();
+      }, { once: true });
     }
 
     document.addEventListener('DOMContentLoaded', () => {

@@ -175,12 +175,13 @@ class WebTorrent {
     }
   }
   
+
   async generateThumbnail(data) {
     try {
-      const { id, filename, timestamp = 10, requestId } = data.params;
-      const cacheKey = `${id}:${filename}:${timestamp}`;
+      const { id, filename, requestId } = data.params;
+      const cacheKey = `${id}:${filename}`;
   
-      // Verificar si el thumbnail ya está en caché
+      // Si ya están en caché, enviarlos directamente
       if (this.thumbnailCache.has(cacheKey)) {
         return process.send({
           requestId,
@@ -213,41 +214,82 @@ class WebTorrent {
   
       file.select();
   
-      const videoStream = file.createReadStream();
-      const passThrough = new PassThrough();
-      videoStream.pipe(passThrough);
+      // Paso 1: Obtener duración del video con ffprobe
+      const getDuration = () => {
+        return new Promise((resolve, reject) => {
+          const tempStream = new PassThrough();
+          file.createReadStream().pipe(tempStream);
   
-      ffmpeg.setFfmpegPath(ffmpegPath);
+          ffmpeg(tempStream)
+            .ffprobe((err, metadata) => {
+              if (err) return reject(err);
+              resolve(metadata.format.duration);
+            });
+        });
+      };
   
-      const buffers = [];
+      const duration = await getDuration();
+      const interval = 15; // segundos
+      const timestamps = [];
   
-      ffmpeg(passThrough)
-        .inputOptions([`-ss ${timestamp}`])
-        .outputOptions(['-frames:v 1', '-f image2', '-q:v 2'])
-        .on('error', (err) => {
-          process.send({
-            requestId,
-            success: false,
-            type: 'thumbnail-error',
-            error: `FFmpeg error: ${err.message}`,
+      let n = 0
+      for (let t = 0; t < duration; t += interval) {
+        if (n >= 5) {
+          continue;
+        }
+
+        timestamps.push(t);
+        n++;
+      }
+  
+      // Paso 2: Procesar thumbnails por cada timestamp
+      const generateThumbnails = async () => {
+        const thumbnails = [];
+        
+        for (let t of timestamps) {
+          const passThrough = new PassThrough();
+          file.createReadStream().pipe(passThrough);
+  
+          const bufferChunks = [];
+  
+          await new Promise((resolve, reject) => {
+            ffmpeg(passThrough)
+              .setFfmpegPath(ffmpegPath)
+              .inputOptions([`-ss ${t}`])
+              .outputOptions(['-frames:v 1', '-f image2', '-q:v 2'])
+              .on('error', (err) => {
+                reject(new Error(`FFmpeg error at ${t}s: ${err.message}`));
+              })
+              .on('end', () => {
+                const base64Img = Buffer.concat(bufferChunks).toString('base64');
+                thumbnails.push({ timestamp: t, image: base64Img });
+                resolve();
+              })
+              .pipe()
+              .on('data', (chunk) => bufferChunks.push(chunk));
           });
-        })
-        .on('end', () => {
-          const thumbnailBase64 = Buffer.concat(buffers).toString('base64');
-          this.thumbnailCache.set(cacheKey, thumbnailBase64); // Guardar en caché
-          process.send({
-            requestId,
-            success: true,
-            type: 'thumbnail',
-            data: thumbnailBase64,
-          });
-        })
-        .pipe()
-        .on('data', (chunk) => buffers.push(chunk));
+        }
+
+        return thumbnails;
+      };
+
+      
+      const thumbnails = await generateThumbnails();
+  
+      // Guardar en caché para futuros requests
+      this.thumbnailCache.set(cacheKey, thumbnails);
+  
+      // Enviar resultado al cliente
+      process.send({
+        requestId,
+        success: true,
+        type: 'thumbnail',
+        data: thumbnails,
+      });
   
     } catch (error) {
       process.send({
-        requestId: data.params.requestId,
+        requestId: data.params?.requestId || null,
         success: false,
         type: 'thumbnail-error',
         error: error.message,
