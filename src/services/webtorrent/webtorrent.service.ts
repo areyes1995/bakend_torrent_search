@@ -9,6 +9,7 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
   private child: any;
   private pendingStreams = new Map<string, (msg: any) => void>();
   private readonly mjsPath = path.resolve(__dirname, './webtorrent.mjs');
+  private readonly thumbNails_file = path.resolve(__dirname, './webtorret.thumbnails.mjs');
 
   onModuleInit() {
     this.startChildProcess();
@@ -48,10 +49,17 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
   }
 
   private watchForChanges() {
-    fs.watchFile(this.mjsPath, () => {
-      console.log('webtorrent.mjs changed. Restarting child process...');
-      this.stopChildProcess();
-      this.startChildProcess();
+    const filesToWatch = [
+      this.mjsPath,
+      this.thumbNails_file,
+    ];
+
+    filesToWatch.forEach(filePath => {
+      fs.watchFile(filePath, () => {
+        console.log(`${filePath} changed. Restarting child process...`);
+        this.stopChildProcess();
+        this.startChildProcess();
+      });
     });
   }
 
@@ -121,7 +129,7 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
       this.pendingStreams.set(requestId, handleMessage);
   
       this.child.send({
-        type: 'generateThumbnail',
+        type: 'generateThumbnailSprite',
         params: { ...params, requestId },
       });
     });

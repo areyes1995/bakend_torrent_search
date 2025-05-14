@@ -23,21 +23,7 @@
       width: 100%;
       margin-top: 10px;
     }
-
-    #thumbnailOverlay {
-      position: absolute;
-      display: none;
-      z-index: 1000;
-      pointer-events: none;
-    }
-
-    #thumbnailOverlay img {
-      width: 160px;
-      height: 90px;
-      object-fit: cover;
-      border: 1px solid #ccc;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-    }
+    
   </style>
 </head>
 <body>
@@ -51,65 +37,15 @@
     Tu navegador no soporta la reproducción de video.
   </video>
 
-  <div id="thumbnailOverlay">
-    <img src="" alt="thumbnail" />
-  </div>
-
   <script src="https://cdn.plyr.io/3.7.8/plyr.js"></script>
   <script>
     const base_uri = 'http://localhost:3000/streaming';
-    const player = new Plyr('#videoPlayer');
     const videoPlayer = document.getElementById('videoPlayer');
     const videoSource = document.getElementById('videoSource');
-    const thumbnailOverlay = document.getElementById('thumbnailOverlay');
-    const thumbnailImage = thumbnailOverlay.querySelector('img');
     const videoId = 1;
 
     let currentFilename = '';
-    let thumbnailsArray = [];
-
-    const THUMBNAIL_INTERVAL = 15;
-
-    function waitForProgressBar(callback) {
-      const observer = new MutationObserver(() => {
-        const progressBar = document.querySelector('.plyr__progress');
-        if (progressBar) {
-          observer.disconnect();
-          callback(progressBar);
-        }
-      });
-      observer.observe(document.body, { childList: true, subtree: true });
-    }
-
-   function setupThumbnailHover() {
-        waitForProgressBar((progressBar) => {
-        progressBar.addEventListener('mousemove', (e) => {
-            if (!currentFilename || !videoPlayer.duration || thumbnailsArray.length === 0) return;
-
-                const rect = progressBar.getBoundingClientRect();
-                const percent = (e.clientX - rect.left) / rect.width;
-                let timestamp = percent * videoPlayer.duration;
-                timestamp = Math.floor(timestamp / THUMBNAIL_INTERVAL) * THUMBNAIL_INTERVAL;
-
-                const base64Image = thumbnailsArray.find(t => Number(t.timestamp) === timestamp);
-
-                //console.log(base64Image)
-                if (!base64Image || base64Image.image === undefined) return;
-
-                thumbnailImage.src = `data:image/jpeg;base64,${base64Image.image}`;
-                thumbnailOverlay.style.display = 'block';
-                thumbnailOverlay.style.left = `${e.pageX - 80}px`;
-                thumbnailOverlay.style.top = `${rect.top - 100 + window.scrollY}px`;
-            });
-
-            progressBar.addEventListener('mouseleave', () => {
-                thumbnailOverlay.style.display = 'none';
-            });
-        });
-    }
-
-
-    let monitorInterval = null;
+    let plyrInstance = null;
 
     async function loadFiles() {
       try {
@@ -129,56 +65,39 @@
           listItem.innerText = filename;
 
           listItem.addEventListener('click', async () => {
-            player.stop();
-            player.source = null;
+            currentFilename = filename;
+            const streamUri = `${base_uri}/stream/${videoId}/${encodeURIComponent(filename)}`;
+            const vttUri = `${base_uri}/thumbnails/vtt/${encodeURIComponent(filename)}.vtt`;
+            const imgUri = `${base_uri}/thumbnails/sprite/${encodeURIComponent(filename)}-sprite-1.jpg`;
 
-            if (monitorInterval) {
-              clearInterval(monitorInterval);
-              monitorInterval = null;
+            // Verifica que ambos archivos existan
+            const vttExists = await checkIfExists(vttUri);
+            const imgExists = await checkIfExists(imgUri);
+
+            // Detén y destruye la instancia previa si existe
+            if (plyrInstance) {
+              plyrInstance.destroy();
             }
 
-            const stream_uri = base_uri + `/stream/1/${encodeURIComponent(filename)}`;
-            videoSource.src = stream_uri;
+            // Establece la fuente del video
+            videoSource.src = streamUri;
             videoPlayer.load();
-            player.play();
 
-            let lastTime = 0;
-            let stuckCounter = 0;
+            const config = {};
+            if (vttExists && imgExists) {
+              config.previewThumbnails = {
+                enabled: true,
+                src: vttUri,
+              };
+            }
 
-            const startMonitoring = () => {
-              if (monitorInterval) clearInterval(monitorInterval);
-              monitorInterval = setInterval(() => {
-                if (!videoPlayer.paused && !videoPlayer.ended) {
-                  if (videoPlayer.currentTime === lastTime) {
-                    stuckCounter++;
-                    if (stuckCounter >= 3) {
-                      console.warn('⚠️ El video parece estar congelado. Reiniciando...');
-                      const resumeTime = videoPlayer.currentTime;
-                      resetVideoSrc(stream_uri, resumeTime);
-                    }
-                  } else {
-                    stuckCounter = 0;
-                    lastTime = videoPlayer.currentTime;
-                  }
-                }
-              }, 3000);
-            };
+            plyrInstance = new Plyr(videoPlayer, config);
+            plyrInstance.play();
 
-            videoPlayer.removeEventListener('playing', startMonitoring);
-            videoPlayer.addEventListener('playing', startMonitoring, { once: true });
+            const batchResponse = await fetch(`${base_uri}/thumbnail/batch?id=${videoId}&filename=${encodeURIComponent(currentFilename)}`);
+            const batchData = await batchResponse.json();
 
-            videoPlayer.onerror = function () {
-              alert('Error al cargar el video. Puede que el archivo no exista o haya un problema en el servidor.');
-            };
-
-            videoPlayer.addEventListener('ended', () => {
-              if (monitorInterval) clearInterval(monitorInterval);
-            }, { once: true });
-
-            currentFilename = filename;
-            thumbnailsArray = [];
-            await preloadThumbnails();
-            setupThumbnailHover();
+            console.log(batchData)
           });
 
           fileListElement.appendChild(listItem);
@@ -189,41 +108,16 @@
       }
     }
 
-    async function preloadThumbnails() {
+    async function checkIfExists(url) {
       try {
-        const url = `${base_uri}/thumbnail/batch?id=${videoId}&filename=${encodeURIComponent(currentFilename)}`;
-        const response = await fetch(url);
-        const json = await response.json();
-
-        if (json.success && json.thumbnails) {
-          thumbnailsArray = json.thumbnails;
-          console.log(json)
-        } else {
-          thumbnailsArray = [];
-        }
-      } catch (err) {
-        console.error('Error cargando thumbnails:', err);
-        thumbnailsArray = [];
+        const res = await fetch(url, { method: 'HEAD' });
+        return res.ok;
+      } catch {
+        return false;
       }
     }
 
-    function resetVideoSrc(uri, resumeTime) {
-      videoPlayer.pause();
-      videoSource.src = '';
-      videoPlayer.load();
-
-      videoSource.src = uri;
-      videoPlayer.load();
-
-      videoPlayer.addEventListener('loadedmetadata', () => {
-        videoPlayer.currentTime = resumeTime;
-        videoPlayer.play();
-      }, { once: true });
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      loadFiles();
-    });
+    document.addEventListener('DOMContentLoaded', loadFiles);
   </script>
 </body>
 </html>

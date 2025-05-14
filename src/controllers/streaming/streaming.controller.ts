@@ -1,7 +1,12 @@
-import { Controller, Get, Param, Query, Render, Req, Res } from '@nestjs/common';
+import * as path from 'path';
+import * as fs from 'fs';
 import { Request, Response } from 'express';
+import { Controller, Get, Param, Query, Render, Req, Res } from '@nestjs/common';
 import { WebTorrentService } from 'src/services/webtorrent/webtorrent.service';
-import * as mime from 'mime-types';
+// import * as mime from 'mime-types';
+
+const SPRITE_DIR = path.join(__dirname, '..', '..', '..', 'storage', 'video-sprites');
+const VTT_DIR = path.join(__dirname, '..', '..', '..', 'storage', 'frames-vtt');
 
 @Controller('streaming')
 export class StreamingController {
@@ -105,6 +110,24 @@ export class StreamingController {
     catch(error) {
       res.status(500).send('Internal server error');
     }
+  }
+
+  @Get('thumbnails/sprite/:filename')
+  async getSprite(@Param('filename') filename: string, @Res() res: Response) {
+    const filePath = path.join(SPRITE_DIR, filename);
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).send('Sprite not found');
+    }
+    res.sendFile(filePath);
+  }
+
+  @Get('thumbnails/vtt/:filename')
+  async getVtt(@Param('filename') filename: string, @Res() res: Response) {
+    const filePath = path.join(VTT_DIR, filename);
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).send('VTT not found');
+    }
+    res.sendFile(filePath);
   }
 
   @Get('audio-codec/:filename')

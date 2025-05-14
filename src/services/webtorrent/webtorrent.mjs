@@ -1,19 +1,18 @@
 import webtorrent from 'webtorrent';
 import ffmpeg from 'fluent-ffmpeg';
 import ffmpegPath from 'ffmpeg-static';
-import { PassThrough } from 'stream';
-// import path from 'path';
-// import { fileURLToPath } from 'url';
-// const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import WebTorrentThumbnails from './webtorret.thumbnails.mjs';
+
 const client = new webtorrent();
 
-class WebTorrent {
+ffmpeg.setFfmpegPath(ffmpegPath);
+
+class WebTorrent extends WebTorrentThumbnails {
   torrents = null;
-  thumbnailCache = null;
 
   constructor() {
+    super();
     this.torrents = new Map();
-    this.thumbnailCache = new Map();
   }
 
   ping(msg) {
@@ -174,129 +173,6 @@ class WebTorrent {
       process.send({ success: false, error: error.message });
     }
   }
-  
-
-  async generateThumbnail(data) {
-    try {
-      const { id, filename, requestId } = data.params;
-      const cacheKey = `${id}:${filename}`;
-  
-      // Si ya están en caché, enviarlos directamente
-      if (this.thumbnailCache.has(cacheKey)) {
-        return process.send({
-          requestId,
-          success: true,
-          type: 'thumbnail',
-          data: this.thumbnailCache.get(cacheKey),
-        });
-      }
-  
-      if (!this.torrents.has(Number(id))) {
-        return process.send({
-          requestId,
-          success: false,
-          type: 'thumbnail-error',
-          error: 'Magnet ID not found',
-        });
-      }
-  
-      const torrent = this.torrents.get(Number(id));
-      const file = torrent.files.find((f) => f.name === filename);
-  
-      if (!file) {
-        return process.send({
-          requestId,
-          success: false,
-          type: 'thumbnail-error',
-          error: 'File not found in torrent',
-        });
-      }
-  
-      file.select();
-  
-      // Paso 1: Obtener duración del video con ffprobe
-      const getDuration = () => {
-        return new Promise((resolve, reject) => {
-          const tempStream = new PassThrough();
-          file.createReadStream().pipe(tempStream);
-  
-          ffmpeg(tempStream)
-            .ffprobe((err, metadata) => {
-              if (err) return reject(err);
-              resolve(metadata.format.duration);
-            });
-        });
-      };
-  
-      const duration = await getDuration();
-      const interval = 15; // segundos
-      const timestamps = [];
-  
-      let n = 0
-      for (let t = 0; t < duration; t += interval) {
-        if (n >= 5) {
-          continue;
-        }
-
-        timestamps.push(t);
-        n++;
-      }
-  
-      // Paso 2: Procesar thumbnails por cada timestamp
-      const generateThumbnails = async () => {
-        const thumbnails = [];
-        
-        for (let t of timestamps) {
-          const passThrough = new PassThrough();
-          file.createReadStream().pipe(passThrough);
-  
-          const bufferChunks = [];
-  
-          await new Promise((resolve, reject) => {
-            ffmpeg(passThrough)
-              .setFfmpegPath(ffmpegPath)
-              .inputOptions([`-ss ${t}`])
-              .outputOptions(['-frames:v 1', '-f image2', '-q:v 2'])
-              .on('error', (err) => {
-                reject(new Error(`FFmpeg error at ${t}s: ${err.message}`));
-              })
-              .on('end', () => {
-                const base64Img = Buffer.concat(bufferChunks).toString('base64');
-                thumbnails.push({ timestamp: t, image: base64Img });
-                resolve();
-              })
-              .pipe()
-              .on('data', (chunk) => bufferChunks.push(chunk));
-          });
-        }
-
-        return thumbnails;
-      };
-
-      
-      const thumbnails = await generateThumbnails();
-  
-      // Guardar en caché para futuros requests
-      this.thumbnailCache.set(cacheKey, thumbnails);
-  
-      // Enviar resultado al cliente
-      process.send({
-        requestId,
-        success: true,
-        type: 'thumbnail',
-        data: thumbnails,
-      });
-  
-    } catch (error) {
-      process.send({
-        requestId: data.params?.requestId || null,
-        success: false,
-        type: 'thumbnail-error',
-        error: error.message,
-      });
-    }
-  }
-  
   
 }
 

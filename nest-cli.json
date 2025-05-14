@@ -18,6 +18,11 @@
         "include": "services/webtorrent/webtorrent.mjs",
         "outDir": "dist/src",
         "watchAssets": true
+      },
+      {
+        "include": "services/webtorrent/webtorret.thumbnails.mjs",
+        "outDir": "dist/src",
+        "watchAssets": true
       }
     ]
   }
