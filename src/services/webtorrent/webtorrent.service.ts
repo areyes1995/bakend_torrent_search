@@ -12,7 +12,7 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
   private readonly thumbNails_file = path.resolve(__dirname, './webtorret.thumbnails.mjs');
 
   private debounceTimers = new Map<string, NodeJS.Timeout>();
-  private latestParams = new Map<string, any>(); // Guarda último params por usuario
+  private users_latestParams = new Map<string, any>(); // Guarda último params por usuario
 
   onModuleInit() {
     this.startChildProcess();
@@ -24,21 +24,24 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
   }
 
   private startChildProcess() {
-    this.child = spawn('node', [this.mjsPath], {
+    //10240
+    this.child = spawn('node', ['--max-old-space-size=2000', this.mjsPath], {
       stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
     });
 
-    this.child.stdout.on('data', (data) =>
+    this.child.stdout.on('data', (data: any) =>
       console.log('[Child stdout]', data.toString()),
     );
-    this.child.stderr.on('data', (data) =>
+    this.child.stderr.on('data', (data: any) =>
       console.error('[Child stderr]', data.toString()),
     );
 
-    this.child.on('message', (msg) => {
+    this.child.on('message', (msg: any) => {
       const handler = this.pendingStreams.get(msg.requestId);
-      if (handler) handler(msg);
+      if (typeof handler === 'function') handler(msg)
       
+        if (!handler) this.pendingStreams.delete(msg.requestId); //for any ghost data leaked
+
       if (msg?.log) console.log('[Child log]', msg.log);
       if (msg?.error) console.error('[Child error]', msg.error);
     });
@@ -67,14 +70,23 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
   }
 
   ping(callback: string, params: any): Promise<any> {
+    const requestId = crypto.randomUUID();
+
     return new Promise((resolve, reject) => {
-      const handleMessage = (msg: any) => {
-        this.child.off('message', handleMessage);
+      const handleMessage = (msg: any) => { //controller
+        if (msg.requestId != requestId) return;
+
+        this.pendingStreams.delete(requestId);
+
         resolve(msg);
       };
 
-      this.child.on('message', handleMessage);
-      this.child.send({ type: callback, params });
+      this.pendingStreams.set(requestId, handleMessage);
+
+      this.child.send({
+        type: callback,
+        params: { ...params, requestId },
+      });
     });
   }
 
@@ -119,14 +131,14 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
       clearTimeout(this.debounceTimers.get(userId));
     }
 
-    this.latestParams.set(userId, { ...params, res });
+    this.users_latestParams.set(userId, { ...params, res });
 
     // Reprogramar nuevo envío
     const timeout = setTimeout(() => {
-      const { res, ...finalParams } = this.latestParams.get(userId);
+      const { res, ...finalParams } = this.users_latestParams.get(userId);
       this._streamFileToClientInternal(finalParams, res);
       this.debounceTimers.delete(userId);
-      this.latestParams.delete(userId);
+      this.users_latestParams.delete(userId);
     }, debounceDelay);
 
     this.debounceTimers.set(userId, timeout);
@@ -154,7 +166,7 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
       this.pendingStreams.delete(requestId);
       // this.child.off('message', onMessage);
     };
-  
+
     this.pendingStreams.set(requestId, onMessage);
     // this.child.on('message', onMessage); // solo 1 vez por stream
   

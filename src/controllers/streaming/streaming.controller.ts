@@ -32,6 +32,11 @@ export class StreamingController {
     return result;
   }
 
+  @Get('disconnected')
+  async disconnected() {
+    return '';
+  }
+
   @Get('stream/:id/:filename')
   async streamFile(
     @Param('id') id: number,
@@ -78,15 +83,9 @@ export class StreamingController {
         });
       }
   
-      // Cleanup si el cliente cierra conexión
-      let activeStream = { cancel: false };
-      res.on('close', () => {
-        activeStream.cancel = true;
-      });
-  
       // Llamada al servicio que se comunica con el proceso hijo
       await this.webtorrent.streamFileToClient(
-        { id, filename, rangeStart, rangeEnd, activeStream, userId: req.query.userID },
+        { id, filename, rangeStart, rangeEnd, userId: req.query.userID },
         res,
       );
     } catch (error) {

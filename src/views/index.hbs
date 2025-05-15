@@ -117,6 +117,24 @@
       }
     }
 
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        navigator.sendBeacon( base_uri+'/disconnected', data);
+        console.log('Usuario cambió de pestaña o minimizó');
+      } else {
+        console.log('Usuario volvió');
+      }
+    });
+
+    window.addEventListener('beforeunload', async (e) => {
+      const data = JSON.stringify({ userId: 'abc123' });
+      await fetch(base_uri+'/disconnected');
+      
+      // Si quieres mostrar un mensaje de confirmación (algunos navegadores lo bloquean):
+      //e.preventDefault();
+      //e.returnValue = '';
+    });
+
     document.addEventListener('DOMContentLoaded', loadFiles);
   </script>
 </body>

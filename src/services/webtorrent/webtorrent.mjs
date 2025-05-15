@@ -22,7 +22,7 @@ class WebTorrent extends WebTorrentThumbnails {
 
   loader(data) {
     try {
-      const { id, magnet_uri } = data.params;
+      const { id, magnet_uri, requestId } = data.params;
 
       if (this.torrents.has(id)) {
         return process.send({ success: true, id, data: { msg: 'Torrent already loaded', id } });
@@ -36,32 +36,36 @@ class WebTorrent extends WebTorrentThumbnails {
         torrent.pause();
         torrent.files.forEach((file) => file.deselect());
         this.torrents.set(id, torrent);
-        process.send({ success: true, data: { msg: 'Magnet has been added successfully', id } });
+        process.send({ requestId, success: true, data: { msg: 'Magnet has been added successfully', id } });
       });
 
       torrent.on('error', (err) => {
-        process.send({ success: false, error: err.message });
+        process.send({ requestId, success: false, error: err.message });
       });
     } catch (error) {
-      process.send({ success: false, error: error.message });
+      process.send({ requestId, success: false, error: error.message });
     }
   }
 
-  files(data) {
+  files(data) {  
     try {
+      const requestId = data.params.requestId;
       if (!this.torrents.has(data.params.id)) {
         return process.send({
+          requestId,
           success: false,
           data: { error: 'Magnet ID not found', id: data.params.id },
         });
       }
 
       process.send({
+        requestId,
         success: true,
         data: { files: this.torrents.get(data.params.id).files.map((f) => f.name) },
       });
     } catch (error) {
       return process.send({
+        requestId,
         success: false,
         error: { msg: 'Magnet ID not found', id: data.params.id },
       });
@@ -70,10 +74,11 @@ class WebTorrent extends WebTorrentThumbnails {
 
   getFileInfo(data) {
     try {
-      const { id, filename } = data.params;
+      const { id, filename, requestId } = data.params;
   
       if (!this.torrents.has(Number(id))) {
         return process.send({
+          requestId,
           success: false,
           data: { error: 'Magnet ID not found', id },
         });
@@ -84,6 +89,7 @@ class WebTorrent extends WebTorrentThumbnails {
   
       if (!file) {
         return process.send({
+          requestId,
           success: false,
           data: { error: 'File not found', filename },
         });
@@ -95,11 +101,13 @@ class WebTorrent extends WebTorrentThumbnails {
       };
   
       process.send({
+        requestId,
         success: true,
         data: fileInfo,
       });
     } catch (error) {
       process.send({
+        requestId,
         success: false,
         error: { msg: error.message },
       });
@@ -108,7 +116,7 @@ class WebTorrent extends WebTorrentThumbnails {
   
   async streamFileToClient(data) {
     try {
-      const { id, filename, rangeStart = 0, rangeEnd = null, activeStream, requestId } = data.params;
+      const { id, filename, rangeStart = 0, rangeEnd = null, requestId } = data.params;
   
       if (!this.torrents.has(Number(id))) {
         return process.send({ requestId, success: false, type: 'stream-error', error: 'Magnet ID not found' });
@@ -129,11 +137,6 @@ class WebTorrent extends WebTorrentThumbnails {
       const stream = file.createReadStream({ start, end, highWaterMark: 1024 * 1024 }); // 1MB chunks
   
       stream.on('data', (chunk) => {
-        if (activeStream?.cancel === true) {
-          stream.destroy();
-          return;
-        }
-  
         process.send({
           requestId,
           type: 'stream-chunk',
@@ -161,9 +164,8 @@ class WebTorrent extends WebTorrentThumbnails {
         });
       });
     } catch (error) {
-      console.log('asdas')
       process.send({
-        requestId: data?.params?.requestId,
+        requestId: requestId,
         type: 'stream-error',
         success: false,
         error: error.message,
