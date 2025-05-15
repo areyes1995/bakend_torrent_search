@@ -11,10 +11,8 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
   private readonly mjsPath = path.resolve(__dirname, './webtorrent.mjs');
   private readonly thumbNails_file = path.resolve(__dirname, './webtorret.thumbnails.mjs');
 
-  private currentStreamParams: any = null;
-  private currentStreamResponse: Response | null = null;
-  private lastStreamTimeout: NodeJS.Timeout | null = null;
-  private readonly STREAM_DEBOUNCE_MS = 500;
+  private debounceTimers = new Map<string, NodeJS.Timeout>();
+  private latestParams = new Map<string, any>(); // Guarda último params por usuario
 
   onModuleInit() {
     this.startChildProcess();
@@ -80,52 +78,6 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async streamFileToClient(params: any, res: Response): Promise<void> {
-    const requestId = crypto.randomUUID();
-
-    // Guardar última solicitud pendiente
-    this.currentStreamParams = { ...params, requestId };
-    this.currentStreamResponse = res;
-
-    // Cancelar timeout anterior si existe
-    if (this.lastStreamTimeout) clearTimeout(this.lastStreamTimeout);
-
-    return new Promise((resolve, reject) => {
-      const onMessage = (msg: any) => {
-        if (msg.requestId !== requestId) return;
-
-        if (msg.type === 'stream-chunk') {
-          const buffer = Buffer.isBuffer(msg.data) ? msg.data : Buffer.from(msg.data.data);
-          res.write(buffer);
-        } else if (msg.type === 'stream-end') {
-          res.end();
-          cleanup();
-          resolve();
-        } else if (msg.type === 'stream-error') {
-          res.status(500).send(`Stream error: ${msg.error}`);
-          cleanup();
-          reject(new Error(msg.error));
-        }
-      };
-
-      const cleanup = () => {
-        this.pendingStreams.delete(requestId);
-      };
-
-      this.pendingStreams.set(requestId, onMessage);
-
-      // Esperar 500ms para enviar la última solicitud estable
-      this.lastStreamTimeout = setTimeout(() => {
-        if (this.child && this.currentStreamParams) {
-          this.child.send({
-            type: 'streamFileToClient',
-            params: this.currentStreamParams,
-          });
-        }
-      }, this.STREAM_DEBOUNCE_MS);
-    });
-  }
-  
   async generateThumbnail(params: any, res: Response): Promise<void> {
     const requestId = crypto.randomUUID();
   
@@ -158,5 +110,58 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
     });
   }
   
+  async streamFileToClient(params: any, res: Response): Promise<void> {
+    const userId = params.userId || 'anonymous';
+    const debounceDelay = 300; // ms
+
+    // Cancelar debounce anterior si existe
+    if (this.debounceTimers.has(userId)) {
+      clearTimeout(this.debounceTimers.get(userId));
+    }
+
+    this.latestParams.set(userId, { ...params, res });
+
+    // Reprogramar nuevo envío
+    const timeout = setTimeout(() => {
+      const { res, ...finalParams } = this.latestParams.get(userId);
+      this._streamFileToClientInternal(finalParams, res);
+      this.debounceTimers.delete(userId);
+      this.latestParams.delete(userId);
+    }, debounceDelay);
+
+    this.debounceTimers.set(userId, timeout);
+  }
+
+  private _streamFileToClientInternal(params: any, res: Response): void {
+    const requestId = crypto.randomUUID();
+  
+    const onMessage = (msg: any) => {
+      if (msg.requestId !== requestId) return;
+  
+      if (msg.type === 'stream-chunk') {
+        const buffer = Buffer.isBuffer(msg.data) ? msg.data : Buffer.from(msg.data.data);
+        res.write(buffer);
+      } else if (msg.type === 'stream-end') {
+        res.end();
+        cleanup();
+      } else if (msg.type === 'stream-error') {
+        res.status(500).send(`Stream error: ${msg.error}`);
+        cleanup();
+      }
+    };
+  
+    const cleanup = () => {
+      this.pendingStreams.delete(requestId);
+      // this.child.off('message', onMessage);
+    };
+  
+    this.pendingStreams.set(requestId, onMessage);
+    // this.child.on('message', onMessage); // solo 1 vez por stream
+  
+    this.child.send({
+      type: 'streamFileToClient',
+      params: { ...params, requestId },
+    });
+  }
   
 }

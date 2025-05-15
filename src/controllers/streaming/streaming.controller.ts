@@ -86,7 +86,7 @@ export class StreamingController {
   
       // Llamada al servicio que se comunica con el proceso hijo
       await this.webtorrent.streamFileToClient(
-        { id, filename, rangeStart, rangeEnd, activeStream },
+        { id, filename, rangeStart, rangeEnd, activeStream, userId: req.query.userID },
         res,
       );
     } catch (error) {

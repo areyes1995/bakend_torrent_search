@@ -66,7 +66,7 @@
 
           listItem.addEventListener('click', async () => {
             currentFilename = filename;
-            const streamUri = `${base_uri}/stream/${videoId}/${encodeURIComponent(filename)}`;
+            const streamUri = `${base_uri}/stream/${videoId}/${encodeURIComponent(filename)}?userID=lol2`;
             const vttUri = `${base_uri}/thumbnails/vtt/${encodeURIComponent(filename)}.vtt`;
             const imgUri = `${base_uri}/thumbnails/sprite/${encodeURIComponent(filename)}-sprite-1.jpg`;
 
