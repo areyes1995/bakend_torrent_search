@@ -109,70 +109,69 @@ class WebTorrent extends WebTorrentThumbnails {
   async streamFileToClient(data) {
     try {
       const { id, filename, rangeStart = 0, rangeEnd = null, activeStream, requestId } = data.params;
-      
+  
       if (!this.torrents.has(Number(id))) {
-        return process.send({ success: false, error: 'Magnet ID not found' });
+        return process.send({ requestId, success: false, type: 'stream-error', error: 'Magnet ID not found' });
       }
-
+  
       const torrent = this.torrents.get(Number(id));
       const file = torrent.files.find((f) => f.name === filename);
-
+  
       if (!file) {
-        return process.send({ success: false, error: 'File not found in torrent' });
+        return process.send({ requestId, success: false, type: 'stream-error', error: 'File not found in torrent' });
       }
-
+  
       file.select();
-
+  
       const start = rangeStart;
       const end = rangeEnd !== null ? rangeEnd : file.length - 1;
-
-      const stream = file.createReadStream({ start, end });
-
+  
+      const stream = file.createReadStream({ start, end, highWaterMark: 1024 * 1024 }); // 1MB chunks
+  
       stream.on('data', (chunk) => {
         if (activeStream?.cancel === true) {
           stream.destroy();
           return;
         }
-
+  
         process.send({
           requestId,
-          success: true,
           type: 'stream-chunk',
-          data: chunk.toString('base64'),
+          success: true,
+          data: chunk, // 👈 el buffer va aquí directamente
+          // data: chunk.toString('base64'), // Usa directamente `chunk` si tu consumidor puede recibir Buffers
         });
       });
-
+  
       stream.on('end', () => {
-        if (activeStream?.cancel === true) {
-          stream.destroy();
-          return;
-        }
-
         process.send({
           requestId,
-          success: true,
           type: 'stream-end',
+          success: true,
           message: 'Stream completed',
         });
       });
-
+  
       stream.on('error', (err) => {
-        if (activeStream.cancel === true) {
-          stream.destroy();
-          return;
-        }
-
         process.send({
           requestId,
-          success: false,
           type: 'stream-error',
+          success: false,
           error: err.message,
         });
       });
     } catch (error) {
-      process.send({ success: false, error: error.message });
+      console.log('asdas')
+      process.send({
+        requestId: data?.params?.requestId,
+        type: 'stream-error',
+        success: false,
+        error: error.message,
+      });
     }
   }
+  
+  
   
 }
 

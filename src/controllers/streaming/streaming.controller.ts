@@ -5,8 +5,8 @@ import { Controller, Get, Param, Query, Render, Req, Res } from '@nestjs/common'
 import { WebTorrentService } from 'src/services/webtorrent/webtorrent.service';
 // import * as mime from 'mime-types';
 
-const SPRITE_DIR = path.join(__dirname, '..', '..', '..', 'storage', 'video-sprites');
-const VTT_DIR = path.join(__dirname, '..', '..', '..', 'storage', 'frames-vtt');
+const SPRITE_DIR = path.join(__dirname, '..', '..', 'storage', 'video-sprites');
+const VTT_DIR = path.join(__dirname, '..', '..', 'storage', 'frames-vtt');
 
 @Controller('streaming')
 export class StreamingController {
@@ -48,15 +48,16 @@ export class StreamingController {
       const [startStr, endStr] = range.replace(/bytes=/, '').split('-');
       const rangeStart = parseInt(startStr, 10);
       let rangeEnd = endStr ? parseInt(endStr, 10) : undefined;
-
+  
       if (isNaN(rangeStart)) {
         return res.status(400).send('Invalid range start');
       }
   
+      // Obtener info del archivo para calcular tamaño
       const fileInfo = await this.webtorrent.ping('getFileInfo', { id, filename });
       const fileSize = fileInfo?.data?.length;
-      const CHUNK_SIZE = 10 ** 6; // 1MB
-
+      const CHUNK_SIZE = 1024 * 1024; // 1MB
+  
       if (fileSize === undefined || fileSize === null) {
         res.set({
           'Content-Type': 'video/mp4',
@@ -64,11 +65,11 @@ export class StreamingController {
         });
       } else {
         rangeEnd = Math.min(rangeStart + CHUNK_SIZE - 1, fileSize - 1);
-    
+  
         if (isNaN(rangeEnd) || rangeEnd >= fileSize || rangeStart > rangeEnd) {
           return res.status(416).send('Invalid range end');
         }
-    
+  
         res.writeHead(206, {
           'Content-Range': `bytes ${rangeStart}-${rangeEnd}/${fileSize}`,
           'Accept-Ranges': 'bytes',
@@ -77,18 +78,23 @@ export class StreamingController {
         });
       }
   
-      let activeStream = false;
+      // Cleanup si el cliente cierra conexión
+      let activeStream = { cancel: false };
       res.on('close', () => {
-        // console.log('Client disconnected, destroying stream');
-        activeStream = true;
+        activeStream.cancel = true;
       });
-
-      await this.webtorrent.streamFileToClient({ id, filename, rangeStart, rangeEnd, activeStream }, res);
+  
+      // Llamada al servicio que se comunica con el proceso hijo
+      await this.webtorrent.streamFileToClient(
+        { id, filename, rangeStart, rangeEnd, activeStream },
+        res,
+      );
     } catch (error) {
       console.error('Stream error:', error);
       res.status(500).send('Internal server error');
     }
   }
+  
   
   @Get('thumbnail/batch')
   async getThumbnail(

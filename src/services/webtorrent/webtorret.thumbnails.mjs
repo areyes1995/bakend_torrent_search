@@ -100,7 +100,7 @@ export default class WebTorrentThumbnails {
                     channels: 3,
                     background: { r: 0, g: 0, b: 0 },
                 }
-                }).composite(currentSprite).webp({ quality: 70 }).toBuffer();
+                }).composite(currentSprite).webp({ quality: 30 }).toBuffer();
                 
                 sprites.push(buffer);
 
@@ -153,7 +153,7 @@ export default class WebTorrentThumbnails {
             const x = (frameCountInSprite % thumbsPerRow) * thumbWidth;
             const y = Math.floor(frameCountInSprite / thumbsPerRow) * thumbHeight;
 
-            const spriteFilename = `${baseName}-sprite-${spriteIndex + 1}.jpg`;
+            const spriteFilename = `http://localhost:3000/streaming/thumbnails/sprite/${baseName}-sprite-${spriteIndex + 1}.jpg`;
 
             lines.push(`${formatTime(start)} --> ${formatTime(end)}`);
             lines.push(`${spriteFilename}#xywh=${x},${y},${thumbWidth},${thumbHeight}\n`);
@@ -272,25 +272,25 @@ export default class WebTorrentThumbnails {
         }
 
         // await this.waitForFileToBeAvailable(file, 0.95);
-        const subtitleFiles = await this.extractSubtitlesWithMeta(file, filename);
+        // const subtitleFiles = await this.extractSubtitlesWithMeta(file, filename);
 
         // console.log(subtitleFiles)
-        // const frameBuffers = await this.extractFrames(file, timestamps);
-        // const sprites = await this.composeSprites(frameBuffers, 5);
-        // const savedPaths = await this.saveSprites(sprites, filename);
+        const frameBuffers = await this.extractFrames(file, timestamps);
+        const sprites = await this.composeSprites(frameBuffers, 5);
+        const savedPaths = await this.saveSprites(sprites, filename);
 
-        // const vttFilename = await this.generateImagesVTT(frameBuffers, filename);
+        const vttFilename = await this.generateImagesVTT(frameBuffers, filename);
 
         process.send({
             requestId,
             success: true,
             type: 'thumbnail',
             data: {
-                // sprites: savedPaths,
+                sprites: savedPaths,
                 folder: 'storage/video-sprites',
             },
-            // "hasVtt": vttFilename.length > 0,
-            // "hasSprite": vttFilename.length > 0
+            "hasVtt": vttFilename.length > 0,
+            "hasSprite": vttFilename.length > 0
         });
 
             console.log('done')

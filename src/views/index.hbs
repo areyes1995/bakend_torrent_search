@@ -94,10 +94,10 @@
             plyrInstance = new Plyr(videoPlayer, config);
             plyrInstance.play();
 
-            const batchResponse = await fetch(`${base_uri}/thumbnail/batch?id=${videoId}&filename=${encodeURIComponent(currentFilename)}`);
-            const batchData = await batchResponse.json();
+            //const batchResponse = await fetch(`${base_uri}/thumbnail/batch?id=${videoId}&filename=${encodeURIComponent(currentFilename)}`);
+            //const batchData = await batchResponse.json();
 
-            console.log(batchData)
+            //console.log(batchData)
           });
 
           fileListElement.appendChild(listItem);
