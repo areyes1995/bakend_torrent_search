@@ -25,7 +25,7 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
 
   private startChildProcess() {
     //10240
-    this.child = spawn('node', ['--max-old-space-size=2000', this.mjsPath], {
+    this.child = spawn('node', ['--max-old-space-size=10240', this.mjsPath], {
       stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
     });
 
@@ -176,4 +176,54 @@ export class WebTorrentService implements OnModuleInit, OnModuleDestroy {
     });
   }
   
+  async streamingServer(req, res, id, filename) {
+    try {
+      const range = req.headers.range;
+      if (!range) {
+        return res.status(416).send('Range header is required');
+      }
+  
+      const [startStr, endStr] = range.replace(/bytes=/, '').split('-');
+      const rangeStart = parseInt(startStr, 10);
+      let rangeEnd = endStr ? parseInt(endStr, 10) : undefined;
+  
+      if (isNaN(rangeStart)) {
+        return res.status(400).send('Invalid range start');
+      }
+  
+      // Obtener info del archivo para calcular tamaño
+      const fileInfo = await this.ping('getFileInfo', { id, filename });
+      const fileSize = fileInfo?.data?.length;
+      const CHUNK_SIZE = 1024 * 1024; // 1MB
+  
+      if (fileSize === undefined || fileSize === null) {
+        res.set({
+          'Content-Type': 'video/mp4',
+          'Accept-Ranges': 'bytes',
+        });
+      } else {
+        rangeEnd = Math.min(rangeStart + CHUNK_SIZE - 1, fileSize - 1);
+  
+        if (isNaN(rangeEnd) || rangeEnd >= fileSize || rangeStart > rangeEnd) {
+          return res.status(416).send('Invalid range end');
+        }
+  
+        res.writeHead(206, {
+          'Content-Range': `bytes ${rangeStart}-${rangeEnd}/${fileSize}`,
+          'Accept-Ranges': 'bytes',
+          'Content-Length': rangeEnd - rangeStart + 1,
+          'Content-Type': 'video/mp4',
+        });
+      }
+  
+      // Llamada al servicio que se comunica con el proceso hijo
+      await this.streamFileToClient(
+        { id, filename, rangeStart, rangeEnd, userId: req.query.userID },
+        res,
+      );
+    } catch (error) {
+      console.error('Stream error:', error);
+      res.status(500).send('Internal server error');
+    }
+  }
 }

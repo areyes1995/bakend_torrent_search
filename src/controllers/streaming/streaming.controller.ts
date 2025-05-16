@@ -13,9 +13,14 @@ export class StreamingController {
   constructor(private webtorrent: WebTorrentService,) {}
 
   @Get()
-  @Render('index')
+  @Render('index') //render html
   getPlayer() {
     return { title: 'Reproductor de Video',  }
+  }
+
+  @Get('disconnected')
+  async disconnected() {
+    return '';
   }
 
   @Get('add-magnet')
@@ -27,14 +32,7 @@ export class StreamingController {
   
   @Get('files')
   async files() {
-    const result = await this.webtorrent.ping('files', {id: 1,});
-
-    return result;
-  }
-
-  @Get('disconnected')
-  async disconnected() {
-    return '';
+    return await this.webtorrent.ping('files', {id: 1,});;
   }
 
   @Get('stream/:id/:filename')
@@ -44,54 +42,7 @@ export class StreamingController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    try {
-      const range = req.headers.range;
-      if (!range) {
-        return res.status(416).send('Range header is required');
-      }
-  
-      const [startStr, endStr] = range.replace(/bytes=/, '').split('-');
-      const rangeStart = parseInt(startStr, 10);
-      let rangeEnd = endStr ? parseInt(endStr, 10) : undefined;
-  
-      if (isNaN(rangeStart)) {
-        return res.status(400).send('Invalid range start');
-      }
-  
-      // Obtener info del archivo para calcular tamaño
-      const fileInfo = await this.webtorrent.ping('getFileInfo', { id, filename });
-      const fileSize = fileInfo?.data?.length;
-      const CHUNK_SIZE = 1024 * 1024; // 1MB
-  
-      if (fileSize === undefined || fileSize === null) {
-        res.set({
-          'Content-Type': 'video/mp4',
-          'Accept-Ranges': 'bytes',
-        });
-      } else {
-        rangeEnd = Math.min(rangeStart + CHUNK_SIZE - 1, fileSize - 1);
-  
-        if (isNaN(rangeEnd) || rangeEnd >= fileSize || rangeStart > rangeEnd) {
-          return res.status(416).send('Invalid range end');
-        }
-  
-        res.writeHead(206, {
-          'Content-Range': `bytes ${rangeStart}-${rangeEnd}/${fileSize}`,
-          'Accept-Ranges': 'bytes',
-          'Content-Length': rangeEnd - rangeStart + 1,
-          'Content-Type': 'video/mp4',
-        });
-      }
-  
-      // Llamada al servicio que se comunica con el proceso hijo
-      await this.webtorrent.streamFileToClient(
-        { id, filename, rangeStart, rangeEnd, userId: req.query.userID },
-        res,
-      );
-    } catch (error) {
-      console.error('Stream error:', error);
-      res.status(500).send('Internal server error');
-    }
+    return this.webtorrent.streamingServer(req, res, id, filename);
   }
   
   
@@ -123,6 +74,7 @@ export class StreamingController {
     if (!fs.existsSync(filePath)) {
       return res.status(404).send('Sprite not found');
     }
+
     res.sendFile(filePath);
   }
 
@@ -132,6 +84,7 @@ export class StreamingController {
     if (!fs.existsSync(filePath)) {
       return res.status(404).send('VTT not found');
     }
+
     res.sendFile(filePath);
   }
 
